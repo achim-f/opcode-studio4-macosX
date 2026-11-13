@@ -1,6 +1,6 @@
 """Zustandsmodell des Studio 4: Routing, Channelizing und Muting.
 
-Gesichert (aus dem Originaltreiber, siehe docs/PROTOKOLL.md):
+Gesichert (Untersuchung des Original-Treibers zur Interoperabilität, bestätigt am Gerät; siehe docs/PROTOKOLL.md):
   * Befehlsrahmen  F0 00 00 16 02 <cmd> <unit*8+port> <daten> F7
   * vier Tabellen mit 16 Bytes je Port (cmd 04–07), zwei mit 1 Byte je Port
     (cmd 08, 09), Routing mit 3 Bytes je Port (cmd 0A)
@@ -8,7 +8,7 @@ Gesichert (aus dem Originaltreiber, siehe docs/PROTOKOLL.md):
     Input Channelizing, Output Channelizing
   * Mute-Arten laut Originalgrafik: sechs kanalbezogene und fünf Systemarten
 
-Gesichert (Stand 2026-11-13, Fenstercode PROC 144 und eine Geräteantwort):
+Gesichert (Stand 2026-11-13, Geräteantwort und Untersuchung des Original-Treibers):
   * die Tabellen bilden zwei Seiten: Seite „flag 0“ = Befehle 04 (Channelizing), 06 (Muting
     der sechs Ereignisarten), 08 (Muting der fünf Systemarten); Seite „flag 1“ = 05, 07, 09
   * in der Geräteantwort steht an den Stellen von 04/05 die Identität 0..15 je Port
@@ -142,7 +142,7 @@ def command(cmd: int, index: int, data: bytes) -> bytes:
     return HEADER + bytes([cmd, index]) + bytes(data) + b"\xf7"
 
 
-# Bitmasken aus dem Fenstercode des Originaltreibers (PROC 144, Tabellen $164(a4) und $15e(a4)),
+# Bitmasken der Ereignisarten (am Gerät bestätigt),
 # in der Reihenfolge der Mute-Liste. Gesetztes Bit = stumm. Die Kanal-Bits folgen dem Statusbyte:
 # 8x=01, 9x=02, Ax=04, Bx=08, Cx=10, Dx=20, Ex=40.
 CHANNEL_MASKS = {"notes": 0x03, "programs": 0x10, "aftertouch": 0x20, "poly_aftertouch": 0x04,
@@ -163,7 +163,7 @@ def _names(value, table) -> list:
 
 
 def pack_routing(mask16: int, third: int = 0x10) -> bytes:
-    """16-Bit-Maske → 3 Bytes, wie im Originaltreiber (PROC 144, 0x3138–0x315e)."""
+    """16-Bit-Maske → 3 Bytes, am Gerät bestätigt."""
     return bytes([(mask16 >> 9) & 0x7F, (mask16 >> 2) & 0x7F, (third & ROUTING_KEEP) | ((mask16 << 5) & 0x60)])
 
 

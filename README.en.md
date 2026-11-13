@@ -21,7 +21,7 @@ Status: research project, tested on **a single setup** (macOS 15.5 Intel, Studio
 same-numbered input circulates inside the device; muting "Beat Clock" on that port stops it.
 
 No Opcode software or artwork is included; see [docs/RECHTLICHES.md](docs/RECHTLICHES.md). No affiliation with Opcode, Gibson,
-Keyspan or Apple. © 2026 Achim Froehlich. License: not decided yet (all rights reserved).
+Keyspan or Apple. `keyspan.py` is partly translated from the Linux driver and is therefore under **GPL-2.0-or-later** (see NOTICE.md); no licence has been chosen yet for the other files (© 2026 Achim Froehlich, all rights reserved) – this must be resolved before publishing (docs/RECHTLICHES.md). The Keyspan firmware is not part of this project and must not be redistributed with it.
 
 Documentation (German): [user manual](docs/BEDIENUNG.md), [technical requirements](docs/VORAUSSETZUNGEN.md), [protocol](docs/PROTOKOLL.md), [test log](docs/TESTPROTOKOLL.md).
 

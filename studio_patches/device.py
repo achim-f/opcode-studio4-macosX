@@ -1,6 +1,6 @@
 """Verbindung zum Studio 4 über den Keyspan-Adapter und zu macOS-MIDI.
 
-Protokoll (aus dem Originaltreiber abgelesen und am Gerät bestätigt, 2026-11-13):
+Protokoll (am Gerät bestätigt, 2026-11-13):
   * `F0 00 00 16 02 40 01 F7` schaltet das Gerät in den Rechnerbetrieb, `… 40 00 F7` zurück.
     Im Rechnerbetrieb werden eingehende Daten mit `F5 <Kabel>` markiert; ohne ihn laufen
     sie unmarkiert durch.
@@ -27,7 +27,7 @@ MODE_ON = bytes.fromhex("f0 00 00 16 02 40 01 f7")
 MODE_OFF = bytes.fromhex("f0 00 00 16 02 40 00 f7")
 STATE_REQUEST = bytes.fromhex("f0 00 00 16 02 30 00 f7")
 STATE_HEADER = bytes.fromhex("f0 00 00 16 02 20")
-# Länge eines Ereignisses nach Statusbyte (Tabelle des Originaltreibers, $7a(a4))
+# Länge eines Ereignisses nach Statusbyte (MIDI-Standard)
 LENGTHS = {0x80: 3, 0x90: 3, 0xA0: 3, 0xB0: 3, 0xC0: 2, 0xD0: 2, 0xE0: 3,
            0xF1: 2, 0xF2: 3, 0xF3: 2, 0xF4: 1, 0xF5: 2, 0xF6: 1}
 

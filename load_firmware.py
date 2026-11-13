@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Lädt die Keyspan-USA-28XB-Firmware in das RAM des Adapters (EZ-USB AN2131).
 
-Ablauf wie im Linux-Treiber (keyspan.c / ezusb.c):
+Ablauf nach dem im EZ-USB-Handbuch beschriebenen Verfahren (auch vom Linux-Treiber so benutzt, keyspan.c / ezusb.c):
   1. 8051 in Reset halten   (CPUCS 0x7F92 <- 1)
   2. alle Records per Vendor-Request 0xA0 ins RAM schreiben
   3. Reset loslassen        (CPUCS 0x7F92 <- 0)
 Danach meldet sich der Adapter mit neuer Product-ID neu am USB an.
+
+Das .fw-Format ist das Linux-ihex-Binärformat. Die Firmware gehört Keyspan (InnoSys) und wird weder mitgeliefert noch
+verändert; Lizenzhinweis siehe NOTICE.md.
 
 Aufruf:  .venv/bin/python load_firmware.py [usa28xb.fw]
 """

@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Copyright (C) 1998-2000 InnoSys Incorporated.  All Rights Reserved
+#
+# This file is available under a BSD-style copyright
+#
+# (Dieser Vermerk steht hier gemäß der BSD-Bedingungen von keyspan_usa26msg.h; Volltext in NOTICE.md.)
+#
+# Abgeleitet aus dem Linux-Kernel-Treiber drivers/usb/serial/keyspan.c (GPL-2.0-or-later):
+#   Copyright (C) 2000-2001 Hugh Blemings, Copyright (C) 2002 Greg Kroah-Hartman.
+# Python-Übertragung und Anpassung an macOS/pyusb: 2026, Achim Froehlich (mit KI-Unterstützung, siehe README).
+# Für diese Datei gelten die Bedingungen der GNU GPL Version 2 oder später (LICENSES/GPL-2.0-or-later.txt).
 """Userspace-Treiber für den Keyspan USA-28X/XB (USA26-Nachrichtenformat) über pyusb.
 
-Vorlage: Linux drivers/usb/serial/keyspan.c und keyspan_usa26msg.h.
-
-LIZENZHINWEIS: Nachrichtenformat und Baudratenberechnung sind aus dem Linux-Treiber (GPL-2.0)
-nach Python übertragen. Für diese Datei können deshalb die Bedingungen der GPL-2.0 gelten;
-vor einer Veröffentlichung unter anderer Lizenz bitte rechtlich prüfen (siehe docs/RECHTLICHES.md). Die Firmware muss vorher mit
-load_firmware.py geladen sein (Adapter meldet sich dann als 06cd:0110).
+Herkunft (Einzelheiten und Lizenztexte: NOTICE.md):
+  * Nachrichtenformat: keyspan_usa26msg.h (InnoSys, BSD-3-Clause)
+  * Endpunkttabelle, Takt und Baudratenberechnung: Linux keyspan.c (GPL-2.0-or-later)
+Die Firmware muss vorher mit load_firmware.py geladen sein (Adapter meldet sich dann als 06cd:0110).
 
 Als Bibliothek:
     from keyspan import Keyspan
@@ -31,9 +41,9 @@ import usb.util
 
 VENDOR = 0x06CD
 PRODUCT = 0x0110            # USA-28X / USA-28XB mit geladener Firmware
-BAUDCLK = 12_000_000        # KEYSPAN_USA28X_BAUDCLK
+BAUDCLK = 12_000_000        # KEYSPAN_USA28X_BAUDCLK (aus keyspan.c)
 
-# Endpunkte je Port (usa28x_device_details)
+# Endpunkte je Port (usa28x_device_details, aus keyspan.c)
 EP_INDAT = (0x81, 0x83)
 EP_OUTDAT = (0x01, 0x03)    # jeweils abwechselnd mit +1 (outdat_endp_flip)
 EP_INACK = (0x85, 0x86)
@@ -42,7 +52,7 @@ EP_INSTAT = 0x87
 
 RXERROR_OVERRUN, RXERROR_PARITY, RXERROR_FRAMING, RXERROR_BREAK = 0x02, 0x04, 0x08, 0x10
 
-# Reihenfolge der 32 Felder von keyspan_usa26_portControlMessage
+# Reihenfolge der 32 Felder von keyspan_usa26_portControlMessage (keyspan_usa26msg.h, BSD-3-Clause)
 CONTROL_FIELDS = (
     "setClocking", "baudLo", "baudHi", "externalClock_txClocking", "rxClocking",
     "setLcr", "lcr",
@@ -58,7 +68,7 @@ STATUS_FIELDS = ("port", "hskia_cts", "gpia_dcd", "dsr", "ri", "_txOff", "_txXof
 
 
 def calc_baud(baud: int, baudclk: int = BAUDCLK):
-    """keyspan_usa19w_calc_baud: liefert (Teiler, Prescaler, tatsächliche Baudrate)."""
+    """Nach keyspan_usa19w_calc_baud (keyspan.c, GPL-2.0-or-later): liefert (Teiler, Prescaler, tatsächliche Baudrate)."""
     b16 = baud * 16
     if b16 <= 0:
         raise ValueError("ungültige Baudrate")

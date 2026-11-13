@@ -89,6 +89,10 @@ Werkzeug Claude Code), im Dialog mit dem Autor. Der Autor hat die Ergebnisse am 
 vollständig Zeile für Zeile von einem Menschen geprüft**. Fehler sind möglich (siehe [Haftung](docs/HAFTUNG.md)). Die Protokollbeschreibung
 stammt aus dem Auslesen des Originaltreibers und aus Messungen am Gerät; die Beobachtungen sind im [Testprotokoll](docs/TESTPROTOKOLL.md) belegt.
 
-## Lizenz und Haftung
-© 2026 Achim Froehlich. Lizenz noch nicht festgelegt (bis dahin: alle Rechte vorbehalten). Der Haftungsausschluss in [docs/HAFTUNG.md](docs/HAFTUNG.md) gilt unabhängig davon. Das Projekt steht in keiner Verbindung zu Opcode, Gibson,
+## Lizenz, Herkunft und Haftung
+- **`keyspan.py`** ist teilweise aus dem Linux-Treiber übertragen und steht deshalb unter **GPL-2.0-or-later** (Urheberrechtsvermerke in der Datei, Lizenztext in `LICENSES/`, Herkunft in [NOTICE.md](NOTICE.md)).
+- Für **alle übrigen Dateien ist noch keine Lizenz festgelegt** (© 2026 Achim Froehlich, alle Rechte vorbehalten). Weil das Projekt `keyspan.py` einbindet, muss die Lizenzfrage **vor einer Veröffentlichung** geklärt werden ([docs/RECHTLICHES.md](docs/RECHTLICHES.md)).
+- Die **Keyspan-Firmware** gehört nicht zum Projekt und darf nicht mit ihm weitergegeben werden ([NOTICE.md](NOTICE.md)).
+- **Marken:** Opcode, Studio 4, Keyspan, Apple, macOS u. a. sind Marken ihrer Inhaber; dieses Projekt steht in keiner Verbindung zu ihnen.
+- Der Haftungsausschluss in [docs/HAFTUNG.md](docs/HAFTUNG.md) gilt unabhängig von der Lizenz.
 Keyspan oder Apple; die Namen dienen nur der Beschreibung.
