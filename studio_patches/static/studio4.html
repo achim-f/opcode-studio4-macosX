@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio 4 – Routing, Channelizing and Muting</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="menubar"><b>OMS Studio 4 für OS X</b>
+  <a href="/">Studio Patches</a><a class="on" href="/studio4">Studio 4</a>
+  <details class="menu" id="menu_dev"><summary>Gerät</summary><div class="pop">
+    <button data-w="config">Configure…</button><hr><button data-w="reader">SMPTE Reader</button><button data-w="striper">Stripe SMPTE</button></div></details>
+  <span id="state" class="mut sp"></span></div>
+
+<div class="win inline"><div class="title"><span>Routing, Channelizing and Muting</span></div><div class="body">
+  <div class="mx-head">
+    <span class="mx-logo">Studio 4</span>
+    <span class="row" style="margin:0"><button id="clear">Clear…</button><button id="help">Help…</button></span>
+  </div>
+  <div class="mx-wrap">
+    <div class="mx-side">INPUTS</div>
+    <div>
+      <div class="mx-top">OUTPUTS</div>
+      <div class="mx" id="matrix"><div class="mx-grid" id="grid"></div></div>
+      <div class="mx-bar" id="selbar" hidden>
+        <span id="selcount"></span>
+        <button class="primary" id="selon" title="Eingabetaste">Setzen</button>
+        <button id="seloff" title="Rückschritt-Taste">Ausschalten</button>
+        <button id="seltog">Umschalten</button>
+        <button id="selclear" title="Esc">Auswahl aufheben</button>
+      </div>
+      <p class="mut" style="max-width:420px">Linksklick schaltet ein Feld. Mit der <b>rechten Maustaste</b> einen Rahmen aufziehen wählt mehrere Felder (mit Umschalt kommen sie zur bisherigen Auswahl dazu); dann <b>Setzen</b> oder <b>Ausschalten</b>. Ein Klick auf eine Nummer wählt die ganze Zeile bzw. Spalte. <b>M</b> öffnet das Muting-, <b>Ch</b> das Channelizing-Fenster des Ports. <b>Clk</b> schaltet Clock (mit Start, Continue und Stop) des Ports stumm; orange = Clock ist stumm, Umschalt-Klick gilt für alle Ein- bzw. Ausgänge. Ein farbig gefüllter Knopf heißt: Dort ist etwas eingestellt (bleibt so, auch wenn du den Port wechselst). Der Ring zeigt, für welchen Port das Fenster gerade offen ist.</p>
+    </div>
+  </div>
+</div></div>
+
+<div class="win inline"><div class="title"><span>Vorschau</span></div><div class="body">
+  <div class="row">Eingang <select id="tport"></select> Kanal <input id="tch" type="number" min="1" max="16" value="1" style="width:44px">
+    <button data-h="note">Note</button><button data-h="cc">Control</button><button data-h="pc">Program</button><button data-h="clk">Beat Clock</button></div>
+  <div id="log"></div>
+  <p class="mut">Die Vorschau rechnet nur nach, was das Gerät tun sollte; sie sendet nichts.</p>
+</div></div>
+
+<dialog id="cleardlg">
+  <div>Clear all:</div>
+  <label><input type="checkbox" value="routing"> Routings</label>
+  <label><input type="checkbox" value="in_mute"> Input Mutings</label>
+  <label><input type="checkbox" value="out_mute"> Output Mutings</label>
+  <label><input type="checkbox" value="in_chan"> Input Channelizing</label>
+  <label><input type="checkbox" value="out_chan"> Output Channelizing</label>
+  <div class="row" style="margin-top:10px"><button id="ccancel">Cancel</button><button id="call">Clear Everything</button><button id="cok">Clear</button></div>
+</dialog>
+<dialog id="configdlg" style="width:360px">
+  <h4 style="margin-top:0">Studio 4 Speed:</h4>
+  <div class="seg" id="cfg_studio"></div>
+  <p class="hint" style="margin:6px 0">Make sure your Studio 4’s front panel setting matches.<br>
+    – 1 x MIDI Mac &lt;-&gt; Studio 4 (1 MHz)<br>– 4 x MIDI Mac -&gt; Studio 4 (Fast)</p>
+  <h4>Studio 4-&gt;Mac Speed:</h4>
+  <div class="seg" id="cfg_mac"></div>
+  <p class="hint" style="margin:6px 0">(For Fast mode only. Higher speeds may cause serial overrun errors, depending on the Mac model and software in use.)</p>
+  <p class="hint">Nur Oberfläche und Zustand: Es wird nichts an das Gerät gesendet.</p>
+  <div class="row" style="justify-content:flex-end"><button id="cfg_cancel">Cancel</button><button class="primary" id="cfg_ok">OK</button></div>
+</dialog>
+<dialog id="helpdlg"><div style="max-width:380px">
+  <p><b>Routing:</b> Jede Zeile ist ein MIDI-Eingang, jede Spalte ein MIDI-Ausgang. Ein Pfeil heißt: Daten dieses Eingangs gehen direkt an diesen Ausgang.</p>
+  <p><b>Muting:</b> Je Port und Kanal lassen sich Notes, Program Changes, Aftertouch, Poly Aftertouch, Pitch Bend und Controls stummschalten, dazu je Port Active Sensing, Beat Clock, Timecode, System Exclusive und Misc. System.</p>
+  <p><b>Channelizing:</b> Je Port wird jeder der 16 Kanäle auf einen Zielkanal umgesetzt oder ausgeschaltet.</p>
+  <div class="row"><button onclick="helpdlg.close()">OK</button></div></div>
+</dialog>
+
+<script>
+// ---- Zusatzfenster: Configure, SMPTE Reader, Stripe SMPTE (nur Oberfläche / Zustandsmodell) ----
+const wins = {};
+function defWin(id, title, width, renderFn) {
+  const body = el("div", {class: "body"});
+  const d = el("dialog", {class: "float", style: `width:${width}px`},
+    el("div", {class: "title"}, el("span", {}, title), el("button", {class: "x", onclick: () => d.close()}, "✕")), body);
+  document.body.append(d);
+  wins[id] = {d, body, render: () => { body.replaceChildren(); renderFn(body); }};
+  const t = d.querySelector(".title"); let drag = null;
+  t.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; const r = d.getBoundingClientRect(); drag = {dx: e.clientX - r.left, dy: e.clientY - r.top}; t.setPointerCapture(e.pointerId); });
+  t.addEventListener("pointermove", e => { if (drag) { d.style.left = Math.max(0, e.clientX - drag.dx) + "px"; d.style.top = Math.max(0, e.clientY - drag.dy) + "px"; } });
+  t.addEventListener("pointerup", () => { drag = null; });
+}
+let winCount = 0;
+function openWin(id) { const w = wins[id]; if (!w.d.open) { const k = winCount++ % 5; w.d.style.left = (160 + k * 34) + "px"; w.d.style.top = (110 + k * 34) + "px"; w.d.show(); } w.render(); }
+const RATES = ["24", "25", "30 Drop", "30"];
+const MIDI_FORMATS = [["MTC", "MIDI Time Code"], ["DTL", "Direct Time Lock"], ["OFF", "Off"]];   // Deutung: Auswahlliste im Original nicht ausgelesen
+function radios(name, options, current, onpick) {
+  return el("div", {class: "seg"}, ...options.map(([v, t]) => el("label", {}, el("input", {type: "radio", name, checked: String(current) === String(v), onchange: () => onpick(v)}), t)));
+}
+function select(options, current, onpick) {
+  return el("select", {onchange: e => onpick(e.target.value)}, ...options.map(([v, t]) => el("option", {value: v, selected: String(current) === String(v)}, t)));
+}
+function digits(arr, max, width = 34, hex = false) {   // vier Felder: hh mm ss ff bzw. vier User-Bits-Ziffern
+  return el("span", {class: "row", style: "display:inline-flex;margin:0;gap:3px"}, ...arr.map((v, i) => el("input", {class: "led-in", type: "text", maxlength: 2, style: `width:${width}px`,
+    value: hex ? v.toString(16).toUpperCase() : String(v).padStart(2, "0"),
+    onchange: e => { const n = parseInt(e.target.value, hex ? 16 : 10); arr[i] = Number.isFinite(n) ? Math.max(0, Math.min(max[i] ?? max, n)) : 0; touch(); } })));
+}
+const LIMITS = [23, 59, 59, 29];
+function readerWindow(body) {
+  const r = st.smpte.reader;
+  body.append(el("div", {class: "row", style: "justify-content:center"}, ...["– –", "– –", "– –", "– –"].map((t, i) => [el("span", {class: "led"}, t), i < 3 ? ":" : ""]).flat()),
+    el("div", {class: "hint", style: "text-align:center"}, "kein Signal – ohne Gerät wird nichts gelesen"),
+    el("div", {class: "row"}, el("span", {style: "width:70px"}, "Rate:"), select(RATES.map(x => [x, x]), r.rate, v => { r.rate = v; touch(); })),
+    el("div", {class: "row"}, el("span", {style: "width:70px"}, "Format:"), select(MIDI_FORMATS, r.format === "SMPTE" ? "MTC" : r.format, v => { r.format = v; touch(); })),
+    el("div", {class: "row"}, el("span", {style: "width:70px"}, "Full Msgs:"), el("input", {type: "checkbox", checked: r.full_msgs, onchange: e => { r.full_msgs = e.target.checked; touch(); }})),
+    el("div", {class: "row"}, el("span", {style: "width:70px"}, "User Bits:"), digits(r.user_bits, 15, 28, true)),
+    el("p", {class: "hint"}, "Oberfläche nach DLOG 201 „SMPTE Reader“ (Rate, Format, Full Msgs, User Bits). Nur Zustandsmodell, kein Gerätezugriff."));
+}
+function striperWindow(body) {
+  const s = st.smpte.striper;
+  const tc = (label, arr) => el("div", {class: "row"}, el("span", {style: "width:70px;text-align:right"}, label), digits(arr, LIMITS));
+  body.append(el("div", {class: "row", style: "align-items:flex-start"},
+      el("div", {}, tc("Start:", s.start),
+        el("div", {class: "row"}, el("label", {style: "width:70px;text-align:right"}, el("input", {type: "checkbox", checked: s.stop_enabled, onchange: e => { s.stop_enabled = e.target.checked; touch(); }}), " Stop:"), digits(s.stop, LIMITS))),
+      el("div", {style: "display:flex;flex-direction:column;gap:6px;margin-left:12px"},
+        el("button", {class: "primary" + (s.running ? " on" : ""), onclick: () => { s.running = true; touch(); openWin("striper"); }}, "Start Striping"),
+        el("button", {onclick: () => { s.running = false; touch(); openWin("striper"); }}, "Stop Striping"))),
+    el("div", {class: "row"}, el("span", {class: "led", style: "min-width:90px;font-size:12px"}, s.running ? "● Striping (simuliert)" : "angehalten")),
+    el("div", {class: "row"}, el("span", {style: "width:90px;text-align:right"}, "Frame Rate:"), select(RATES.map(x => [x, x]), s.frame_rate, v => { s.frame_rate = v; touch(); })),
+    el("div", {class: "row"}, el("span", {style: "width:90px;text-align:right"}, "MIDI Format:"), select(MIDI_FORMATS, s.midi_format, v => { s.midi_format = v; touch(); })),
+    el("div", {class: "row"}, el("span", {style: "width:90px;text-align:right"}, "Level:"), el("input", {type: "range", min: 0, max: 10, value: s.level, oninput: e => { s.level = +e.target.value; touch(); }}),
+      el("span", {style: "margin-left:6px"}, "User Bits:"), digits(s.user_bits, 15, 28, true)),
+    el("div", {class: "row"}, el("button", {onclick: () => { s.running = true; touch(); openWin("striper"); }}, "Start JamStripe™")),
+    el("p", {class: "hint"}, "Oberfläche nach DLOG 200 „Stripe SMPTE“. Es wird nichts an das Gerät gesendet; die Bedeutung der Auswahlpunkte (Format, Level) ist Deutung."));
+}
+function configOpen() {
+  const c = st.config, draft = {...c};
+  const paint = () => {
+    $("cfg_studio").replaceChildren(...[["1mhz", "1 MHz"], ["fast", "Fast"]].map(([v, t]) =>
+      el("label", {}, el("input", {type: "radio", name: "cs", checked: draft.studio_speed === v, onchange: () => { draft.studio_speed = v; if (v === "1mhz") draft.mac_speed = 1; paint(); }}), t)));
+    $("cfg_mac").replaceChildren(...[[1, "1 x MIDI"], [1.33, "1.33 x MIDI"], [2, "2 x MIDI"], [4, "4 x MIDI"]].map(([v, t]) =>
+      el("label", {style: draft.studio_speed === "fast" ? "" : "opacity:.45"}, el("input", {type: "radio", name: "cm", disabled: draft.studio_speed !== "fast", checked: draft.mac_speed === v,
+        onchange: () => { draft.mac_speed = v; }}), t)));
+  };
+  paint();
+  $("cfg_ok").onclick = () => { st.config = draft; configdlg.close(); touch(); };
+  $("cfg_cancel").onclick = () => configdlg.close();
+  configdlg.showModal();
+}
+const P = 8;
+const CH_TYPES = [["notes","Notes"],["programs","Program Changes"],["aftertouch","Aftertouch"],["poly_aftertouch","Poly Aftertouch"],["pitch_bend","Pitch Bend"],["controls","Controls"]];
+const SYS_TYPES = [["active_sensing","Active Sensing"],["beat_clock","Beat Clock"],["timecode","Timecode"],["sysex","System Exclusive"],["misc_system","Misc. System"]];
+let st = null, sel = {side: "in", port: 0}, chans = new Set([0]);
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v); }
+  for (const k of kids) e.append(k); return e; };
+const defaults = () => ({routing: [...Array(P)].map(() => Array(P).fill(false)),
+  in_mute: [...Array(P)].map(() => [...Array(16)].map(() => [])), out_mute: [...Array(P)].map(() => [...Array(16)].map(() => [])),
+  in_sys_mute: [...Array(P)].map(() => []), out_sys_mute: [...Array(P)].map(() => []),
+  in_chan: [...Array(P)].map(() => [...Array(16).keys()].map(i => i + 1)), out_chan: [...Array(P)].map(() => [...Array(16).keys()].map(i => i + 1))});
+let timer = null;
+let pending = false;
+function touch() { pending = true; $("state").textContent = "● ungesichert"; clearTimeout(timer); timer = setTimeout(save, 400); render(); }
+async function save() { const r = await fetch("/api/studio4", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(st)}); $("state").textContent = r.ok ? "gesichert" : "Fehler beim Sichern"; pending = false; }
+const hasMute = (side, p) => st[side + "_mute"][p].some(m => m.length) || st[side + "_sys_mute"][p].length > 0;
+const isDead = (side, p) => st[side + "_mute"][p].every(m => CH_TYPES.every(([v]) => m.includes(v))) && SYS_TYPES.every(([v]) => st[side + "_sys_mute"][p].includes(v));
+function setDead(side, p, on) {
+  st[side + "_mute"][p] = [...Array(16)].map(() => on ? CH_TYPES.map(([v]) => v) : []);
+  st[side + "_sys_mute"][p] = on ? SYS_TYPES.map(([v]) => v) : [];
+}
+const hasChan = (side, p) => st[side + "_chan"][p].some((c, i) => c !== i + 1);
+const portName = () => (sel.side === "in" ? "Eingang " : "Ausgang ") + (sel.port + 1);
+let selCells = new Set(), kind = null;
+const ck = (i, o) => i + "," + o;
+function openPort(side, port, k) {
+  const changed = sel.side !== side || sel.port !== port;
+  sel = {side, port}; kind = k;
+  if (k === "mute" && (changed || !wins.mute.d.open)) chans = new Set([...Array(16).keys()]);
+  openWin(k); render();
+}
+function btn(side, p, k, label, title, flag) {
+  const act = wins[k] && wins[k].d.open && sel.side === side && sel.port === p;
+  const dead = k === "mute" && isDead(side, p);
+  return el("button", {class: "mx-btn" + (flag ? " has" : "") + (dead ? " dead" : "") + (act ? " act" : ""), title: dead ? title + " – komplett stumm" : title, onclick: e => { e.stopPropagation(); openPort(side, p, k); }}, label);
+}
+const isClk = (side, p) => st[side + "_sys_mute"][p].includes("beat_clock");
+function clkBtn(side, p) {
+  const on = isClk(side, p), who = (side === "in" ? "Eingang " : "Ausgang ") + (p + 1);
+  return el("button", {class: "mx-btn clk" + (on ? " on" : ""),
+    title: `${who}: Clock ist ${on ? "STUMM" : "durchgelassen"} (Clock, Start, Continue, Stop). Klick schaltet um, Umschalt-Klick gilt für alle ${side === "in" ? "Eingänge" : "Ausgänge"}.`,
+    onclick: e => {
+      e.stopPropagation(); const v = !on;
+      for (const q of (e.shiftKey ? [...Array(P).keys()] : [p])) {
+        const rest = st[side + "_sys_mute"][q].filter(x => x !== "beat_clock");
+        st[side + "_sys_mute"][q] = v ? [...rest, "beat_clock"] : rest;
+      }
+      touch();
+    }}, "Clk");
+}
+function head(side, p) {
+  const on = sel.side === side && sel.port === p && ((wins.mute && wins.mute.d.open) || (wins.chan && wins.chan.d.open));
+  return el("div", {class: "mx-hd " + side + (on ? " act" : "") + (isDead(side, p) ? " dead" : "")},
+    el("span", {class: "mx-num", title: side === "in" ? "ganze Zeile wählen" : "ganze Spalte wählen", onclick: e => selectLine(side, p, e.shiftKey)}, p + 1),
+    btn(side, p, "mute", "M", "Muting von " + (side === "in" ? "Eingang " : "Ausgang ") + (p + 1), hasMute(side, p)),
+    btn(side, p, "chan", "Ch", "Channelizing von " + (side === "in" ? "Eingang " : "Ausgang ") + (p + 1), hasChan(side, p)),
+    clkBtn(side, p));
+}
+function selectLine(side, p, add) {
+  if (!add) selCells = new Set();
+  for (let q = 0; q < P; q++) selCells.add(side === "in" ? ck(p, q) : ck(q, p));
+  render();
+}
+function renderGrid() {
+  const g = $("grid"); g.replaceChildren(el("div"));
+  for (let o = 0; o < P; o++) g.append(head("out", o));
+  for (let i = 0; i < P; i++) {
+    g.append(head("in", i));
+    for (let o = 0; o < P; o++)
+      g.append(el("div", {class: "mx-cell" + (st.routing[i][o] ? " on" : "") + (selCells.has(ck(i, o)) ? " sel" : "") + (isDead("in", i) || isDead("out", o) ? " dim" : ""),
+        "data-i": i, "data-o": o, title: `Eingang ${i + 1} → Ausgang ${o + 1}: ${st.routing[i][o] ? "verbunden" : "nicht verbunden"}`}));
+  }
+}
+function renderSelbar() {
+  $("selbar").hidden = selCells.size === 0;
+  $("selcount").textContent = selCells.size + (selCells.size === 1 ? " Feld gewählt" : " Felder gewählt");
+}
+function applySel(mode) {
+  if (!selCells.size) return;
+  for (const k of selCells) { const [i, o] = k.split(",").map(Number); st.routing[i][o] = mode === "toggle" ? !st.routing[i][o] : mode === "on"; }
+  touch();
+}
+$("selon").onclick = () => applySel("on");
+$("seloff").onclick = () => applySel("off");
+$("seltog").onclick = () => applySel("toggle");
+$("selclear").onclick = () => { selCells = new Set(); render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, select, textarea, dialog.float")) return;
+  if (e.key === "Enter") { applySel("on"); e.preventDefault(); }
+  else if (e.key === "Backspace" || e.key === "Delete") { applySel("off"); e.preventDefault(); }
+  else if (e.key === "Escape") { selCells = new Set(); render(); }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { selCells = new Set(); for (let i = 0; i < P; i++) for (let o = 0; o < P; o++) selCells.add(ck(i, o)); render(); e.preventDefault(); }
+});
+// Raster: linke Taste schaltet ein Feld (mit Umschalt wird es nur gewählt), rechte Taste zieht einen Auswahlrahmen
+(function () {
+  const mx = $("matrix"); let drag = null, rub = null;
+  const cells = () => [...mx.querySelectorAll(".mx-cell")];
+  const hits = r => cells().filter(c => { const b = c.getBoundingClientRect(); return b.right > r.l && b.left < r.r && b.bottom > r.t && b.top < r.b; });
+  mx.addEventListener("contextmenu", e => e.preventDefault());
+  mx.addEventListener("pointerdown", e => {
+    if (e.button === 0) {
+      const c = e.target.closest(".mx-cell"); if (!c) return;
+      drag = {mode: "click", i: +c.dataset.i, o: +c.dataset.o, shift: e.shiftKey};
+    } else if (e.button === 2) {
+      drag = {mode: "box", x: e.clientX, y: e.clientY, shift: e.shiftKey, moved: false, base: new Set(selCells), inside: new Set(), cell: e.target.closest(".mx-cell")};
+    } else return;
+    try { mx.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+  mx.addEventListener("pointermove", e => {
+    if (!drag || drag.mode !== "box") return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+    drag.moved = true;
+    const m = mx.getBoundingClientRect();
+    const r = {l: Math.min(drag.x, e.clientX), r: Math.max(drag.x, e.clientX), t: Math.min(drag.y, e.clientY), b: Math.max(drag.y, e.clientY)};
+    if (!rub) { rub = el("div", {class: "mx-rubber"}); mx.append(rub); }
+    Object.assign(rub.style, {left: r.l - m.left + "px", top: r.t - m.top + "px", width: r.r - r.l + "px", height: r.b - r.t + "px"});
+    drag.inside = new Set(hits(r).map(c => ck(c.dataset.i, c.dataset.o)));
+    cells().forEach(c => { const k = ck(c.dataset.i, c.dataset.o); c.classList.toggle("sel", drag.inside.has(k) || (drag.shift && drag.base.has(k))); });
+  });
+  const end = () => {
+    if (!drag) return;
+    const d = drag; drag = null; if (rub) { rub.remove(); rub = null; }
+    if (d.mode === "click") {
+      const k = ck(d.i, d.o);
+      if (d.shift) { selCells.has(k) ? selCells.delete(k) : selCells.add(k); render(); }
+      else { selCells = new Set(); st.routing[d.i][d.o] = !st.routing[d.i][d.o]; touch(); }
+      return;
+    }
+    if (d.moved) selCells = d.shift ? new Set([...d.base, ...d.inside]) : new Set(d.inside);
+    else if (d.cell) { const k = ck(d.cell.dataset.i, d.cell.dataset.o); selCells = d.shift ? new Set(d.base) : new Set(); selCells.has(k) && d.shift ? selCells.delete(k) : selCells.add(k); }
+    else if (!d.shift) selCells = new Set();
+    render();
+  };
+  mx.addEventListener("pointerup", end); mx.addEventListener("pointercancel", end);
+})();
+// Unterfenster Muting und Channelizing
+function chanLabel() { return (sel.side === "in" ? "Input From " : "Output To ") + (sel.port + 1); }
+function chanWindow(body) {
+  const chan = st[sel.side + "_chan"][sel.port], strip = el("div", {class: "strip"});
+  strip.append(el("div", {}, "From"));
+  for (let i = 0; i < 16; i++) strip.append(el("div", {}, i + 1));
+  strip.append(el("div", {}, "To"));
+  for (let i = 0; i < 16; i++) strip.append(el("div", {}, el("input", {type: "text", value: chan[i] ?? "", placeholder: "Off",
+    onchange: e => { const v = parseInt(e.target.value, 10); chan[i] = v >= 1 && v <= 16 ? v : null; touch(); }})));
+  body.append(el("div", {class: "row"}, el("b", {}, "Rechannelize – " + chanLabel()), el("button", {onclick: () => { st[sel.side + "_chan"][sel.port] = [...Array(16).keys()].map(i => i + 1); touch(); }}, "Normal")),
+    el("div", {class: "hint"}, "Zielkanal eintragen; leer = Off."), strip);
+}
+function muteWindow(body) {
+  const mute = st[sel.side + "_mute"][sel.port], sys = st[sel.side + "_sys_mute"][sel.port];
+  const cs = el("div", {class: "chsel"});
+  for (let i = 0; i < 16; i++) cs.append(el("span", {class: (chans.has(i) ? "on" : "") + (mute[i].length ? " has" : ""),
+    onclick: e => { if (e.shiftKey) { chans.has(i) && chans.size > 1 ? chans.delete(i) : chans.add(i); } else chans = new Set([i]); render(); }}, i + 1));
+  cs.append(el("button", {style: "margin-left:8px", onclick: () => { chans = new Set([...Array(16).keys()]); render(); }}, "Alle"));
+  const left = el("div"), right = el("div");
+  for (const [v, t] of CH_TYPES) { const all = [...chans].every(c => mute[c].includes(v));
+    left.append(el("label", {style: "display:block"}, el("input", {type: "checkbox", checked: all, onchange: e => {
+      for (const c of chans) mute[c] = e.target.checked ? [...new Set([...mute[c], v])] : mute[c].filter(x => x !== v); touch(); }}), " " + t)); }
+  for (const [v, t] of SYS_TYPES) right.append(el("label", {style: "display:block"}, el("input", {type: "checkbox", checked: sys.includes(v), onchange: e => {
+      st[sel.side + "_sys_mute"][sel.port] = e.target.checked ? [...sys, v] : sys.filter(x => x !== v); touch(); }}), " " + t));
+  const dead = isDead(sel.side, sel.port);
+  const all = el("label", {class: "mx-dead-row"}, el("input", {type: "checkbox", checked: dead, onchange: e => { setDead(sel.side, sel.port, e.target.checked); touch(); }}),
+    el("b", {}, " ALL – alle Events"), el("span", {class: "hint"}, " komplett stumm: " + (sel.side === "in" ? "dieser Eingang" : "dieser Ausgang") + " ist tot"));
+  body.append(el("div", {class: "row"}, el("b", {}, "Mute – " + chanLabel())), all, el("div", {class: "hint"}, "Oder einzelne Kanäle wählen (Umschalt-Klick: mehrere) und Ereignisarten ankreuzen."),
+    cs, el("div", {class: "types2"}, left, right));
+}
+function syncWins() {
+  for (const [id, t] of [["mute", "Muting – "], ["chan", "Channelizing – "]]) {
+    const w = wins[id]; if (w && w.d.open) { w.d.querySelector(".title span").textContent = t + portName(); w.render(); }
+  }
+}
+function render() { renderGrid(); renderSelbar(); syncWins(); }
+$("clear").onclick = () => { cleardlg.querySelectorAll("input").forEach(i => i.checked = false); cleardlg.showModal(); };
+$("help").onclick = () => helpdlg.showModal();
+$("ccancel").onclick = () => cleardlg.close();
+function clearGroups(keys) { const d = defaults();
+  for (const k of keys) { st[k] = d[k]; if (k.endsWith("_mute")) st[k.replace("_mute", "_sys_mute")] = d[k.replace("_mute", "_sys_mute")]; }
+  selCells = new Set(); cleardlg.close(); touch(); }
+$("call").onclick = () => clearGroups(["routing", "in_mute", "out_mute", "in_chan", "out_chan"]);
+$("cok").onclick = () => clearGroups([...cleardlg.querySelectorAll("input:checked")].map(i => i.value));
+const hx = n => n.toString(16).padStart(2, "0");
+document.querySelectorAll("button[data-h]").forEach(b => b.onclick = async () => {
+  const ch = Math.max(1, Math.min(16, +$("tch").value)) - 1;
+  const hex = {note: `${hx(0x90 | ch)} 3c 64`, cc: `${hx(0xb0 | ch)} 07 64`, pc: `${hx(0xc0 | ch)} 05`, clk: "f8"}[b.dataset.h];
+  await save();
+  const r = await (await fetch("/api/studio4/test", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({port: +$("tport").value, hex})})).json();
+  const l = $("log"); l.textContent += `In ${$("tport").value}: ${hex}\n` + (r.outputs.length ? r.outputs.map(o => `   → ${o.device}: ${o.hex}`).join("\n") : "   (nichts)") + "\n"; l.scrollTop = l.scrollHeight;
+});
+function initWins() {
+defWin("reader", "SMPTE Reader", 330, readerWindow);
+defWin("striper", "Stripe SMPTE", 380, striperWindow);
+defWin("mute", "Muting", 360, muteWindow);
+defWin("chan", "Channelizing", 560, chanWindow);
+for (const id of ["mute", "chan"]) wins[id].d.addEventListener("close", () => render());
+document.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => { document.querySelector("details.menu").open = false; b.dataset.w === "config" ? configOpen() : openWin(b.dataset.w); }));
+document.addEventListener("click", e => { if (!e.target.closest("details.menu")) document.querySelector("details.menu").open = false; });
+
+}
+initWins();
+for (let i = 1; i <= P; i++) $("tport").append(el("option", {}, i));
+fetch("/api/studio4").then(r => r.json()).then(d => { st = d; st.config ||= {studio_speed: "1mhz", mac_speed: 1}; render(); });
+</script>
+<script>window.saveCurrent = () => save();
+// Wechselt ein Patch (auch per MIDI), folgt die Matrix hier von selbst – solange du nicht gerade etwas änderst
+setInterval(async () => {
+  if (pending || !st || document.querySelector(".mx-rubber")) return;
+  try {
+    const s = await (await fetch("/api/studio4")).json();
+    const keys = ["routing", "in_mute", "out_mute", "in_sys_mute", "out_sys_mute", "in_chan", "out_chan"];
+    if (!pending && keys.some(k => JSON.stringify(s[k]) !== JSON.stringify(st[k]))) { keys.forEach(k => { st[k] = s[k]; }); selCells = new Set(); render(); }
+  } catch (e) { /* Server nicht erreichbar */ }
+}, 1200);
+</script>
+<script src="/static/common.js"></script>
+</body>
+</html>

@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Patches</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="menubar"><b>OMS Studio 4 für OS X</b>
+  <a class="on" href="/">Studio Patches</a><a href="/studio4">Studio 4</a>
+  <details class="menu" id="menu_patch"><summary>Patch</summary><div class="pop">
+    <button data-m="new">New Patch</button><button data-m="edit">Edit Patch</button><button data-m="recall">Recall Patch</button>
+    <button data-m="sort">Sort by Patch Number</button><button data-m="rebuild">Rebuild All</button><hr>
+    <button data-m="solo">Solo</button><button data-m="unsolo">Unsolo</button></div></details>
+  <details class="menu" id="menu_win"><summary>Windows</summary><div class="pop">
+    <button data-w="vc">Edit Virtual Controllers</button><button data-w="vi">Edit Virtual Instruments</button>
+    <button data-w="pcs">Edit Program Change Sources</button><button data-w="chain">Edit Patch Chain</button>
+    <button data-w="names">Names…</button><hr>
+    <button data-w="start">Edit Patch Start Sequence</button><button data-w="end">Edit Patch End Sequence</button></div></details>
+  <span class="sp mut" id="menuinfo"></span>
+</div>
+<div id="layout">
+  <div>
+    <div class="win"><div class="title"><span id="docname">Studio Patches</span></div><div class="body">
+      <div class="row">
+        <button id="save">Sichern</button><span id="state" class="mut"></span>
+      </div>
+      <div class="mut" style="margin:4px 0 4px 22px">Pgm &nbsp;&nbsp;&nbsp;Name/Description</div>
+      <table class="patches" id="patchlist"></table>
+      <div class="row"><button id="newpatch">New Patch</button><button id="delpatch">Clear</button></div>
+      <p class="mut">◊ = aktueller Patch. Klick auf die erste Spalte macht einen Patch aktuell.</p>
+    </div></div>
+    <div class="win"><div class="title"><span>Studio Setup</span></div><div class="body">
+      <div id="devices"></div>
+      <div class="row"><button id="newdev">New Device</button></div>
+      <div class="row"><button data-w="pcs">Program Change Sources…</button><button data-w="names">Names…</button></div>
+    </div></div>
+  </div>
+  <div>
+    <div class="win"><div class="title"><span id="patchtitle">Edit Patch</span></div><div class="body">
+      <div class="palette" id="palette"></div>
+      <div class="mut">Modul in der Palette wählen, dann auf ein gestricheltes Feld klicken. Klick auf ein Modul öffnet seine Einstellungen.</div>
+      <div id="conns"></div>
+      <div class="row"><button id="newconn">Neue Verbindung</button></div>
+    </div></div>
+    <div class="two">
+      <div class="win"><div class="title"><span id="insptitle">Edit Processor</span></div><div class="body" id="inspector">
+        <span class="mut">Kein Modul gewählt.</span></div></div>
+      <div class="win"><div class="title"><span>Test</span></div><div class="body">
+        <div class="row">Quelle <select id="tsrc"></select> Kanal <input id="tch" type="number" min="1" max="16" value="1" style="width:44px"></div>
+        <div class="row">
+          <button data-t="note">Note 60</button><button data-t="lo">Note 36</button><button data-t="hi">Note 84</button>
+          <button data-t="soft">Note leise</button><button data-t="cc">Mod Wheel</button><button data-t="pc">Program 2</button>
+          <button data-t="clk">Beat Clock</button>
+        </div>
+        <div class="row">Hex <input id="thex" type="text" style="width:160px" placeholder="90 3c 64"><button id="tsend">Senden</button></div>
+        <div id="log"></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+<script>
+const MODULES = [
+  ["event_filter", "Event Type Filter", 2101], ["note_splitter", "Note Range Splitter", 2102],
+  ["velocity_splitter", "Velocity Splitter", 2103], ["splitter", "Splitter", 2104],
+  ["channel_splitter", "Channel Splitter/Modifier", 2105], ["transposer", "Transposer", 2106],
+  ["velocity_mod", "Velocity Modifier", 2108], ["mono_at_mod", "Mono Aftertouch Modifier", 2109],
+  ["poly_at_mod", "Poly Aftertouch Modifier", 2110], ["control_mod", "Control Value Modifier", 2111],
+  ["control_mapper", "Control Number Mapper", 2112], ["pitch_bend_mod", "Pitch Bend Modifier", 2125],
+  ["program_mapper", "Program Change Mapper", 2201], ["destination", "MIDI Destination", 2114]];
+const INFO = Object.fromEntries(MODULES.map(m => [m[0], {name: m[1], icon: m[2]}]));
+const SPLITTERS = ["splitter", "note_splitter", "velocity_splitter", "channel_splitter"];
+const TYPES = [["active_sensing","Active Sensing"],["beat_clock","Beat Clock"],["timecode","Timecode"],["notes","Notes"],
+  ["programs","Programs"],["aftertouch","Aftertouch"],["poly_aftertouch","Poly Aftertouch"],["pitch_bend","Pitch Bend"],
+  ["sysex","System Exclusive"],["misc_system","Misc. System"]];
+const OPS = [["add","Add"],["scale","Scale (%)"],["invert","Invert"],["max","Max Limit"],["min","Min Limit"],["set","Set To"],["filter","Filter Out"]];
+const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const noteName = n => NOTES[n % 12] + (Math.floor(n / 12) - 2);
+
+let selConn = null;
+let doc = null, selPatch = null, armed = null, selected = null, dirty = false;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+};
+const icon = id => el("img", {class: "ic", src: `/static/icons/cicn_${id}.png`, alt: "", onerror: e => { e.target.style.display = "none"; }});
+const devNames = () => doc.devices.map(d => d.name);
+const vcs = () => doc.virtual_controllers || (doc.virtual_controllers = []);
+const vis = () => doc.virtual_instruments || (doc.virtual_instruments = []);
+const srcNames = () => [...devNames(), ...vcs().map(v => v.name)];     // mögliche Quellen
+const dstNames = () => [...devNames(), ...vis().map(v => v.name)];     // mögliche Ziele
+const allNames = () => [...srcNames(), ...vis().map(v => v.name)];
+const patch = () => doc.patches.find(p => p.number === selPatch);
+function touch() { dirty = true; $("state").textContent = "● ungesichert"; $("state").className = "dirty"; }
+
+function newNode(type) {
+  const dev = dstNames()[0] || "Port 1";
+  const d = () => ({type: "destination", device: dev, channel: null});
+  switch (type) {
+    case "destination": return d();
+    case "splitter": return {type, outputs: [{next: d()}, {next: d()}]};
+    case "note_splitter": return {type, outputs: [{low: 0, high: 59, next: d()}, {low: 60, high: 127, next: d()}]};
+    case "velocity_splitter": return {type, outputs: [{low: 1, high: 80, next: d()}, {low: 81, high: 127, next: d()}]};
+    case "channel_splitter": return {type, outputs: [{channels: [...Array(16).keys()].map(i => i + 1), channel: null, sys: true, next: d()}]};
+    case "event_filter": return {type, mode: "except", types: ["active_sensing"], controls: []};
+    case "transposer": return {type, semitones: 12};
+    case "control_mod": return {type, control: 7, op: "scale", value: 100};
+    case "control_mapper": return {type, from: 1, to: 11};
+    case "program_mapper": return {type, map: {}};
+    default: return {type, op: "add", value: 0};
+  }
+}
+
+function summary(n) {
+  switch (n.type) {
+    case "destination": return n.device + (n.channel ? ` · Ch ${n.channel}` : " · Ch -");
+    case "transposer": return n.map ? "Map" : (n.semitones > 0 ? "+" : "") + n.semitones;
+    case "event_filter": return {all: "Pass All", only: "Pass Only…", except: "All Except…"}[n.mode];
+    case "control_mod": return `Ctl ${n.control}: ${n.op} ${n.op === "invert" || n.op === "filter" ? "" : n.value}`;
+    case "control_mapper": return `${n.from} → ${n.to}`;
+    case "program_mapper": return Object.keys(n.map || {}).length + " Einträge";
+    default: return SPLITTERS.includes(n.type) ? "" : n.map ? "Map" : `${n.op} ${n.op === "invert" || n.op === "filter" ? "" : n.value}`;
+  }
+}
+function condText(type, o) {
+  if (type === "note_splitter") return `${noteName(o.low)}–${noteName(o.high)}`;
+  if (type === "velocity_splitter") return `Vel ${o.low}–${o.high}`;
+  if (type === "channel_splitter") return `Ch ${compact(o.channels)}${o.channel ? " → " + o.channel : ""}${o.sys ? " +Sys" : ""}`;
+  return "•";
+}
+function compact(list) {
+  const s = [...list].sort((a, b) => a - b); const out = [];
+  for (let i = 0; i < s.length; i++) { let j = i; while (s[j + 1] === s[j] + 1) j++; out.push(i === j ? s[i] : `${s[i]}-${s[j]}`); i = j; }
+  return out.join(",") || "–";
+}
+function parseList(text, lo, hi) {
+  const out = new Set();
+  for (const part of text.split(",")) {
+    const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if (!m) continue;
+    for (let i = +m[1]; i <= +(m[2] || m[1]); i++) if (i >= lo && i <= hi) out.add(i);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+// ---- Darstellung der Verbindungen -------------------------------------------
+function slot(insert) {
+  return el("div", {class: "slot" + (armed && armed !== "destination" ? " armed" : ""), title: "Modul hier einfügen",
+    onclick: () => { if (!armed || armed === "destination") return; insert(newNode(armed)); armed = null; touch(); render(); }}, "+");
+}
+function renderNode(node, set, opts = {}) {
+  const wrap = el("div", {class: "node"});
+  if (!node && opts.open) {   // offenes Ende eines virtuellen Controllers: Ausgang der Kette
+    wrap.append(slot(n => set(n)), el("span", {class: "mut", style: "align-self:center"}, "○ Ausgang"));
+    return wrap;
+  }
+  if (!node) {   // offenes Ende: Ziel anfügen
+    wrap.append(el("div", {class: "slot armed", title: "MIDI Destination anfügen",
+      onclick: () => { set(newNode("destination")); touch(); render(); }}, "+"));
+    return wrap;
+  }
+  // Einfügestelle vor dem Modul
+  wrap.append(slot(n => {
+    if (SPLITTERS.includes(n.type)) { n.outputs[0].next = node; }
+    else n.next = node;
+    set(n);
+  }), el("span", {class: "arrow"}, "→"));
+  const info = INFO[node.type];
+  const box = el("div", {class: "box" + (selected && selected.node === node && !selected.out ? " sel" : ""),
+    onclick: ev => { ev.stopPropagation(); selected = {node, set}; render(); }},
+    icon(info.icon), el("div", {class: "cap"}, info.name), el("div", {class: "cap mut"}, summary(node)));
+  wrap.append(box);
+  if (SPLITTERS.includes(node.type)) {
+    const outs = el("div", {class: "outs"});
+    node.outputs.forEach((o, i) => {
+      outs.append(el("div", {class: "out"},
+        el("div", {class: "cond" + (selected && selected.out === o ? " sel" : ""),
+          onclick: ev => { ev.stopPropagation(); selected = {node, set, out: o, index: i}; render(); }}, condText(node.type, o)),
+        renderNode(o.next, n => { o.next = n; }, opts)));
+    });
+    wrap.append(outs);
+  } else if (node.type !== "destination") {
+    wrap.append(renderNode(node.next, n => { node.next = n; }, opts));
+  }
+  return wrap;
+}
+function renderConns() {
+  const p = patch(); const box = $("conns"); box.replaceChildren();
+  $("patchtitle").textContent = p ? `Edit Patch – ${p.number}  ${p.name}` : "Edit Patch";
+  if (!p) return;
+  p.connections.forEach((c, i) => {
+    const src = el("select", {onchange: e => { c.source = e.target.value; touch(); }},
+      ...srcNames().map(n => el("option", {selected: n === c.source}, n)));
+    box.append(el("div", {class: "conn" + (c.muted ? " muted" : ""), onclick: () => { selConn = c; }},
+      el("div", {class: "box"}, icon(2100), el("div", {class: "cap"}, "MIDI Source"), src),
+      renderNode(c.chain, n => { c.chain = n; }),
+      el("div", {class: "right", style: "align-self:center;display:flex;gap:4px"},
+        el("button", {class: c.muted ? "on" : "", title: "Verbindung stummschalten", onclick: () => { c.muted = !c.muted; touch(); render(); }}, "M"),
+        el("button", {title: "Solo: alle anderen Verbindungen dieses Patches stummschalten", onclick: () => { solo(c); }}, "S"),
+        el("button", {title: "Verbindung löschen", onclick: () => { p.connections.splice(i, 1); selected = null; touch(); render(); }}, "✕"))));
+  });
+}
+
+// ---- Einstellungen eines Moduls ---------------------------------------------
+function field(label, input) { return el("label", {}, label + " ", input); }
+function num(obj, key, min, max) {
+  return el("input", {type: "number", min, max, value: obj[key],
+    onchange: e => { obj[key] = Math.max(min, Math.min(max, +e.target.value)); touch(); render(); }});
+}
+function renderInspector() {
+  const box = $("inspector"); box.replaceChildren();
+  if (!selected) { $("insptitle").textContent = "Edit Processor"; box.append(el("span", {class: "mut"}, "Kein Modul gewählt.")); return; }
+  const {node, set, out, index} = selected;
+  $("insptitle").textContent = INFO[node.type].name + (out ? ` – Ausgang ${index + 1}` : "");
+  if (out) {
+    if (node.type === "note_splitter") box.append(field("Tiefste Note", num(out, "low", 0, 127)), field("Höchste Note", num(out, "high", 0, 127)));
+    if (node.type === "velocity_splitter") box.append(field("Kleinste Velocity", num(out, "low", 1, 127)), field("Größte Velocity", num(out, "high", 1, 127)));
+    if (node.type === "channel_splitter") {
+      box.append(field("Kanäle", el("input", {type: "text", value: compact(out.channels),
+          onchange: e => { out.channels = parseList(e.target.value, 1, 16); touch(); render(); }})),
+        field("Neuer Kanal", chanSelect(out, "channel")),
+        field("", el("span", {}, el("input", {type: "checkbox", checked: out.sys,
+          onchange: e => { out.sys = e.target.checked; touch(); render(); }}), " Sys (Sys-Ex, Clock, Timecode …)")));
+    }
+    box.append(el("div", {class: "row"}, el("button", {onclick: () => {
+      if (node.outputs.length < 2) return alert("Ein Splitter braucht mindestens einen Ausgang.");
+      node.outputs.splice(index, 1); selected = null; touch(); render(); }}, "Ausgang löschen")));
+    return;
+  }
+  switch (node.type) {
+    case "destination":
+      box.append(field("Gerät", el("select", {onchange: e => { node.device = e.target.value; touch(); render(); }},
+        ...dstNames().map(n => el("option", {selected: n === node.device}, n)))), field("Kanal", chanSelect(node, "channel")));
+      break;
+    case "transposer":
+      if (!node.map) box.append(field("Halbtöne", num(node, "semitones", -127, 127)));
+      box.append(mapButtons(node, "Transpose Map (Note → Note)", true)); break;
+    case "event_filter": {
+      box.append(field("", el("select", {onchange: e => { node.mode = e.target.value; touch(); render(); }},
+        ...[["all","Pass All"],["only","Pass Only…"],["except","Pass All Except…"]].map(([v, t]) => el("option", {value: v, selected: node.mode === v}, t)))));
+      const types = el("div", {class: "types"});
+      for (const [v, t] of TYPES) types.append(el("label", {}, el("input", {type: "checkbox", checked: node.types.includes(v),
+        onchange: e => { node.types = e.target.checked ? [...node.types, v] : node.types.filter(x => x !== v); touch(); }}), " " + t));
+      box.append(types, field("Einzelne Controller (Nummern)", el("input", {type: "text", value: compact(node.controls || []),
+        onchange: e => { node.controls = parseList(e.target.value, 0, 127); touch(); render(); }})));
+      break; }
+    case "control_mapper": box.append(field("Change control:", num(node, "from", 0, 127)), field("To:", num(node, "to", 0, 127))); break;
+    case "program_mapper":
+      box.append(field("Zuordnung (z. B. 3=40, 5=12)", el("input", {type: "text",
+        value: Object.entries(node.map || {}).map(([a, b]) => `${a}=${b}`).join(", "),
+        onchange: e => { node.map = {}; for (const part of e.target.value.split(",")) { const m = part.trim().match(/^(\d+)\s*=\s*(\d+)$/);
+          if (m && +m[1] < 128 && +m[2] < 128) node.map[m[1]] = +m[2]; } touch(); render(); }})));
+      break;
+    default:
+      if (SPLITTERS.includes(node.type)) {
+        box.append(el("div", {class: "row"}, el("button", {onclick: () => {
+          const o = newNode(node.type).outputs[0]; node.outputs.push(o); touch(); render(); }}, "Ausgang hinzufügen")),
+          el("p", {class: "mut"}, "Klick auf ein gelbes Feld öffnet die Bedingung des Ausgangs."));
+      } else {
+        if (node.type === "control_mod") box.append(field("Controller", num(node, "control", 0, 127)));
+        box.append(field("", el("select", {onchange: e => { node.op = e.target.value; touch(); render(); }},
+          ...OPS.map(([v, t]) => el("option", {value: v, selected: node.op === v}, t)))));
+        if (!node.map && !["invert", "filter"].includes(node.op)) box.append(field("Wert", num(node, "value", -127, 200)));
+        box.append(mapButtons(node, node.type + " – Kurve/Map", false));
+      }
+  }
+  box.append(el("div", {class: "row"}, el("button", {onclick: () => {
+    if (SPLITTERS.includes(node.type)) {
+      if (node.outputs.length > 1) return alert("One or more splitters were not removed because they have more than one output.");
+      set(node.outputs[0].next);
+    } else set(node.type === "destination" ? null : node.next);
+    selected = null; touch(); render(); }}, "Modul löschen")));
+}
+function chanSelect(obj, key) {
+  return el("select", {onchange: e => { obj[key] = e.target.value === "" ? null : +e.target.value; touch(); render(); }},
+    el("option", {value: "", selected: !obj[key]}, "-"),
+    ...[...Array(16).keys()].map(i => el("option", {value: i + 1, selected: obj[key] === i + 1}, i + 1)));
+}
+
+// ---- Patchliste, Geräte, Palette --------------------------------------------
+function renderPatches() {
+  const t = $("patchlist"); t.replaceChildren();
+  doc.patches.sort((a, b) => a.number - b.number);
+  for (const p of doc.patches) {
+    t.append(el("tr", {class: p.number === selPatch ? "sel" : "", onclick: () => { selPatch = p.number; selected = null; render(); }},
+      el("td", {class: "cur", title: "Zum aktuellen Patch machen", onclick: async ev => { ev.stopPropagation(); await makeCurrent(p.number); }},
+        doc.current === p.number ? "◊" : "•"),
+      el("td", {class: "num"}, el("input", {type: "number", min: 0, max: 127, value: p.number, onclick: e => e.stopPropagation(),
+        onchange: e => { const n = +e.target.value;
+          if (doc.patches.some(q => q !== p && q.number === n)) { alert("There’s already another patch in this document with that patch number."); e.target.value = p.number; return; }
+          if (doc.current === p.number) doc.current = n; if (selPatch === p.number) selPatch = n; p.number = n; touch(); render(); }})),
+      el("td", {class: "nm"}, el("input", {type: "text", value: p.name, onchange: e => { p.name = e.target.value; touch(); render(); }}))));
+  }
+}
+function renderDevices() {
+  const box = $("devices"); box.replaceChildren();
+  doc.devices.forEach((d, i) => box.append(el("div", {class: "row"},
+    el("input", {type: "text", value: d.name, style: "width:120px", onchange: e => { rename(d.name, e.target.value.trim() || d.name); }}),
+    "Port", el("input", {type: "number", min: 1, max: 16, value: d.port, style: "width:40px", onchange: e => { d.port = +e.target.value; touch(); }}),
+    el("button", {title: "Gerät entfernen", onclick: () => { doc.devices.splice(i, 1); touch(); render(); }}, "✕"))));
+  const ts = $("tsrc"), keep = ts.value; ts.replaceChildren(...devNames().map(n => el("option", {selected: n === keep}, n)));
+}
+function renameAll(oldName, newName) {
+  const walk = n => { if (!n) return; if (n.type === "destination" && n.device === oldName) n.device = newName;
+    (n.outputs || []).forEach(o => walk(o.next)); walk(n.next); };
+  for (const p of doc.patches) {
+    for (const c of p.connections) { if (c.source === oldName) c.source = newName; walk(c.chain); }
+    for (const k of ["start", "end"]) for (const e of p[k] || []) if (e.device === oldName) e.device = newName;
+  }
+  for (const v of vcs()) { if (v.source === oldName) v.source = newName; walk(v.chain); }
+  for (const v of vis()) walk(v.chain);
+  for (const s of doc.program_sources) if (s.source === oldName) s.source = newName;
+  const ch = doc.chain;
+  if (ch) for (const k of ["advance", "enable"]) if (ch[k] && ch[k].source === oldName) ch[k].source = newName;
+}
+function rename(oldName, newName) {
+  if (oldName === newName) return;
+  if (allNames().includes(newName)) { alert("Sorry, that name is already taken."); render(); return; }
+  renameAll(oldName, newName);
+  for (const list of [doc.devices, vcs(), vis()]) { const x = list.find(d => d.name === oldName); if (x) x.name = newName; }
+  touch(); render();
+}
+function renderPalette() {
+  const box = $("palette"); box.replaceChildren();
+  for (const [type, name, ic] of MODULES) {
+    if (type === "destination") continue;
+    box.append(el("div", {class: "tile" + (armed === type ? " armed" : ""), title: name,
+      onclick: () => { armed = armed === type ? null : type; render(); }}, icon(ic)));
+  }
+}
+function render() { $("docname").textContent = doc.name; renderPatches(); renderDevices(); renderPalette(); renderConns(); renderInspector();
+  for (const w of Object.values(wins)) if (w.d.open) w.render(); }
+
+// ---- Zusatzfenster (Windows-Menü) ----------------------------------------------
+const wins = {};
+let winCount = 0;
+function defWin(id, title, width, renderFn) {
+  const body = el("div", {class: "body"});
+  const d = el("dialog", {class: "float", style: `width:${width}px`},
+    el("div", {class: "title"}, el("span", {}, title), el("button", {class: "x", title: "Schließen", onclick: () => d.close()}, "✕")), body);
+  document.body.append(d);
+  const w = {d, body, render: () => { body.replaceChildren(); renderFn(body); }, title};
+  wins[id] = w;
+  const t = d.querySelector(".title"); let drag = null;
+  t.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; const r = d.getBoundingClientRect();
+    drag = {dx: e.clientX - r.left, dy: e.clientY - r.top}; t.setPointerCapture(e.pointerId); });
+  t.addEventListener("pointermove", e => { if (!drag) return; d.style.left = Math.max(0, e.clientX - drag.dx) + "px"; d.style.top = Math.max(0, e.clientY - drag.dy) + "px"; });
+  t.addEventListener("pointerup", () => { drag = null; });
+  return w;
+}
+function openWin(id) {
+  const w = wins[id]; if (!w.d.open) { const k = winCount++ % 6; w.d.style.left = (140 + k * 32) + "px"; w.d.style.top = (110 + k * 32) + "px"; w.d.show(); }
+  w.render();
+}
+
+function devSelect(obj, key, names = devNames()) {
+  return el("select", {onchange: e => { obj[key] = e.target.value; touch(); render(); }},
+    ...names.map(n => el("option", {selected: n === obj[key]}, n)));
+}
+function intInput(obj, key, min, max, width = 56) {
+  return el("input", {type: "number", min, max, value: obj[key] ?? "", style: `width:${width}px`,
+    onchange: e => { obj[key] = Math.max(min, Math.min(max, Math.round(+e.target.value) || 0)); touch(); render(); }});
+}
+function chanAny(obj, key) {   // Kanal 1–16 oder „Any“ (null)
+  return el("select", {onchange: e => { obj[key] = e.target.value === "" ? null : +e.target.value; touch(); render(); }},
+    el("option", {value: "", selected: !obj[key]}, "Any"), ...[...Array(16).keys()].map(i => el("option", {value: i + 1, selected: obj[key] === i + 1}, i + 1)));
+}
+
+// -- Start-/End-Sequenz eines Patches (Edit Event) -----------------------------------
+const EV_TYPES = [["program", "Program Change"], ["control", "Control"], ["aftertouch", "Mono Aftertouch"],
+  ["pitch_bend", "Pitch Bend"], ["sysex", "System Exclusive"], ["all_notes_off", "All Notes Off"]];
+function eventDefaults(type) {
+  return {program: {value: 0}, control: {control: 1, value: 0}, aftertouch: {value: 0}, pitch_bend: {value: 0},
+    sysex: {hex: "f0 f7"}, all_notes_off: {}}[type];
+}
+const validSysex = h => { const t = h.replace(/\s+/g, "").toLowerCase();
+  return /^f0([0-9a-f]{2})*f7$/.test(t) && t.match(/../g).slice(1, -1).every(b => parseInt(b, 16) < 128) ? t.match(/../g).join(" ") : null; };
+function sequenceWindow(key, label) {
+  return body => {
+    const p = patch(); if (!p) { body.append(el("span", {class: "mut"}, "Kein Patch gewählt.")); return; }
+    const list = p[key] = p[key] || [];
+    body.append(el("div", {class: "hint"}, `${label} von Patch ${p.number} „${p.name}“. Die Ereignisse gehen beim ${key === "start" ? "Aktivieren" : "Verlassen"} des Patches der Reihe nach an die Geräte.`));
+    const box = el("div", {class: "list"});
+    list.forEach((ev, i) => {
+      const row = el("div", {class: "item"}, el("b", {}, i + 1 + "."), devSelect(ev, "device"),
+        el("select", {onchange: e => { const dev = ev.device, ch = ev.channel; for (const k of Object.keys(ev)) delete ev[k];
+          Object.assign(ev, {type: e.target.value, device: dev, channel: ch || 1}, eventDefaults(e.target.value)); touch(); render(); }},
+          ...EV_TYPES.map(([v, t]) => el("option", {value: v, selected: ev.type === v}, t))));
+      if (ev.type !== "sysex") row.append("Ch", el("input", {type: "number", min: 1, max: 16, value: ev.channel || 1, style: "width:48px",
+        onchange: e => { ev.channel = Math.max(1, Math.min(16, +e.target.value || 1)); touch(); render(); }}));
+      if (ev.type === "control") row.append("Controller", intInput(ev, "control", 0, 127));
+      if (ev.type === "program") row.append("Program", intInput(ev, "value", 0, 127));
+      if (ev.type === "control" || ev.type === "aftertouch") row.append("Wert", intInput(ev, "value", 0, 127));
+      if (ev.type === "pitch_bend") row.append("Wert", intInput(ev, "value", -8192, 8191, 72));
+      if (ev.type === "sysex") row.append(el("input", {type: "text", value: ev.hex, style: "width:240px", title: "Hex, beginnt mit F0, endet mit F7",
+        onchange: e => { const v = validSysex(e.target.value); if (!v) { alert("System Exclusive muss mit F0 beginnen, mit F7 enden und dazwischen nur Bytes bis 7F enthalten."); e.target.value = ev.hex; return; }
+          ev.hex = v; touch(); render(); }}));
+      row.append(el("span", {class: "right"}), el("button", {title: "nach oben", onclick: () => { if (i) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; touch(); render(); } }}, "↑"),
+        el("button", {title: "nach unten", onclick: () => { if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; touch(); render(); } }}, "↓"),
+        el("button", {title: "Ereignis löschen", onclick: () => { list.splice(i, 1); touch(); render(); }}, "✕"));
+      box.append(row);
+    });
+    if (!list.length) box.append(el("div", {class: "mut", style: "padding:6px"}, "(leer)"));
+    body.append(box, el("div", {class: "row"}, el("button", {class: "primary", onclick: () => {
+      list.push({type: "program", device: devNames()[0], channel: 1, value: 0}); touch(); render(); }}, "Neues Ereignis")));
+  };
+}
+
+// -- Program Change Sources -----------------------------------------------------------
+function pcsEntry(name) {
+  let s = doc.program_sources.find(x => x.source === name);
+  if (!s) { s = {source: name, change_patches: false, mode: "none", channel: null}; doc.program_sources.push(s); }
+  return s;
+}
+function parseMap(text) {
+  const map = {};
+  for (const part of text.split(",")) { const m = part.trim().match(/^(\d+)\s*=\s*(\d+)$/); if (m && +m[1] < 128 && +m[2] < 256) map[m[1]] = +m[2]; }
+  return map;
+}
+function pcsWindow(body) {
+  body.append(el("div", {class: "hint"}, "Von welchen Quellen sich Patches per Program Change umschalten lassen. No Map: die Programmnummer ist die Patchnummer. Map: eigene Tabelle Programm = Patch. Extend: Bank-Select (Controller 0) × 128 + Programm."));
+  const box = el("div", {class: "list"});
+  for (const n of devNames()) {
+    const s = pcsEntry(n);
+    const row = el("div", {class: "item"},
+      el("label", {style: "min-width:120px"}, el("input", {type: "checkbox", checked: !!s.change_patches,
+        onchange: e => { s.change_patches = e.target.checked; touch(); render(); }}), " " + n),
+      "Ch", chanAny(s, "channel"),
+      el("span", {class: "seg"}, ...[["none", "No Map"], ["map", "Map"], ["extend", "Extend"]].map(([v, t]) =>
+        el("label", {}, el("input", {type: "radio", name: "pcs_" + n, checked: (s.mode || "none") === v,
+          onchange: () => { s.mode = v; touch(); render(); }}), t))));
+    if (s.mode === "map") row.append(el("input", {type: "text", placeholder: "z. B. 9=5, 12=3", style: "width:180px", title: "Programm = Patch",
+      value: Object.entries(s.map || {}).map(([a, b]) => `${a}=${b}`).join(", "), onchange: e => { s.map = parseMap(e.target.value); touch(); render(); }}));
+    box.append(row);
+  }
+  body.append(box);
+}
+
+// -- Patch Chain ------------------------------------------------------------------------
+function chainDoc() {
+  if (!doc.chain) doc.chain = {steps: [], position: 0, advance: {source: devNames()[0], control: 64, channel: null},
+    enable: {source: devNames()[0], control: 66}, only_when_enabled: false, patch_change_sets_step: false};
+  return doc.chain;
+}
+function chainWindow(body) {
+  const c = chainDoc();
+  const flag = (key, text) => el("label", {}, el("input", {type: "checkbox", checked: !!c[key], onchange: e => { c[key] = e.target.checked; touch(); render(); }}), " " + text);
+  body.append(el("div", {class: "row"}, el("button", {class: "primary", onclick: () => {
+      c.steps = doc.patches.map(p => p.number).sort((a, b) => a - b); c.position = 0; touch(); render(); }}, "All Patches In Order"),
+    el("button", {onclick: () => { c.steps = []; c.position = 0; touch(); render(); }}, "Leeren")),
+    flag("patch_change_sets_step", "Changing Patches Sets Current Step"),
+    flag("only_when_enabled", "Only when Enable Patch Changes control allows"));
+  body.append(el("h4", {}, "Weiterschalten mit Controller"), el("div", {class: "row"}, devSelect(c.advance, "source"), "Controller", intInput(c.advance, "control", 0, 127, 52), "Ch", chanAny(c.advance, "channel"),
+    el("span", {class: "hint"}, "Wert ab 64 = Schritt weiter")));
+  body.append(el("h4", {}, "Enable Patch Changes"), el("div", {class: "row"}, devSelect(c.enable, "source"), "Controller", intInput(c.enable, "control", 0, 127, 52),
+    el("span", {class: "hint"}, "Wert ab 64 = On, darunter Off (wirkt nur mit dem Schalter oben)")));
+  body.append(el("h4", {}, "Schritte"));
+  const box = el("div", {class: "list steps"});
+  c.steps.forEach((n, i) => {
+    const p = doc.patches.find(q => q.number === n);
+    box.append(el("div", {class: "item" + (i === (c.position || 0) ? " sel" : ""), onclick: () => { c.position = i; touch(); render(); }},
+      el("b", {style: "width:20px"}, i === (c.position || 0) ? "▶" : i + 1), `Patch ${n}`, el("span", {class: "mut"}, p ? p.name : "(fehlt)"),
+      el("span", {class: "right"}),
+      el("button", {onclick: e => { e.stopPropagation(); if (i) { [c.steps[i - 1], c.steps[i]] = [c.steps[i], c.steps[i - 1]]; touch(); render(); } }}, "↑"),
+      el("button", {onclick: e => { e.stopPropagation(); if (i < c.steps.length - 1) { [c.steps[i + 1], c.steps[i]] = [c.steps[i], c.steps[i + 1]]; touch(); render(); } }}, "↓"),
+      el("button", {onclick: e => { e.stopPropagation(); c.steps.splice(i, 1); c.position = 0; touch(); render(); }}, "✕")));
+  });
+  if (!c.steps.length) box.append(el("div", {class: "mut", style: "padding:6px"}, "(keine Schritte)"));
+  const add = el("select", {}, ...doc.patches.map(p => el("option", {value: p.number}, `${p.number}  ${p.name}`)));
+  body.append(box, el("div", {class: "row"}, add, el("button", {onclick: () => { if (add.value) { c.steps.push(+add.value); touch(); render(); } }}, "Schritt anfügen"),
+    el("button", {onclick: async () => { if (c.steps.length) { c.position = ((c.position || 0) + 1) % c.steps.length; await makeCurrent(c.steps[c.position]); } }}, "Nächster Schritt ▶")));
+}
+
+// -- Virtuelle Controller / Instrumente ------------------------------------------------
+function virtualWindow(kind) {
+  return body => {
+    const list = kind === "vc" ? vcs() : vis();
+    body.append(el("div", {class: "hint"}, kind === "vc"
+      ? "Ein virtueller Controller ist eine benannte Kette hinter einer Quelle (z. B. Breath Controller → Modulation). Das offene Ende der Kette ist sein Ausgang; Verbindungen im Patch können ihn als MIDI Source wählen. Module wählt man in der Palette, dann auf ein Feld klicken."
+      : "Ein virtuelles Instrument ist eine benannte Kette, die in echten Zielen endet (z. B. „Klavier“ = Synth, Kanal 3, eine Oktave tiefer). Es steht in Verbindungen als MIDI Destination zur Wahl."));
+    list.forEach((v, i) => {
+      const head = el("div", {class: "row"}, el("input", {type: "text", value: v.name, style: "width:150px", onchange: e => rename(v.name, e.target.value.trim() || v.name)}));
+      if (kind === "vc") head.append("Quelle", devSelect(v, "source"));
+      head.append(el("span", {class: "right"}), el("button", {onclick: () => { if (confirm(`„${v.name}“ löschen?`)) { list.splice(i, 1); touch(); render(); } }}, "Löschen"));
+      body.append(head, el("div", {class: "conn"}, kind === "vc"
+        ? el("div", {class: "box"}, icon(2100), el("div", {class: "cap"}, v.source))
+        : el("span", {class: "mut", style: "align-self:center;margin:0 6px"}, "Eingang"),
+        renderNode(v.chain, n => { v.chain = n; }, {open: kind === "vc"}),
+        kind === "vi" && !v.chain ? renderNode(null, n => { v.chain = n; }) : ""));
+    });
+    if (!list.length) body.append(el("div", {class: "mut"}, "(keine vorhanden)"));
+    body.append(el("div", {class: "row"}, el("button", {class: "primary", onclick: () => {
+      const base = kind === "vc" ? "Controller" : "Instrument"; let i = list.length + 1; while (allNames().includes(`${base} ${i}`)) i++;
+      list.push(kind === "vc" ? {name: `${base} ${i}`, source: devNames()[0], chain: null} : {name: `${base} ${i}`, chain: newNode("destination")});
+      touch(); render(); }}, kind === "vc" ? "Neuer virtueller Controller" : "Neues virtuelles Instrument")));
+  };
+}
+
+// -- Names ---------------------------------------------------------------------------------
+function namesWindow(body) {
+  body.append(el("div", {class: "hint"}, "Namen von Geräten, virtuellen Controllern und virtuellen Instrumenten. Beim Umbenennen werden alle Patches angepasst."));
+  for (const [label, list] of [["Geräte", doc.devices], ["Virtuelle Controller", vcs()], ["Virtuelle Instrumente", vis()]]) {
+    body.append(el("h4", {}, label));
+    for (const d of list) body.append(el("div", {class: "row"}, el("input", {type: "text", value: d.name, style: "width:220px",
+      onchange: e => rename(d.name, e.target.value.trim() || d.name)})));
+    if (!list.length) body.append(el("div", {class: "mut"}, "–"));
+  }
+}
+
+// -- Kurve / Map zeichnen ---------------------------------------------------------------------
+let curveCtx = null;
+function mapButtons(node, title, notes) {
+  return el("div", {class: "row"},
+    el("button", {onclick: () => openCurve(node, title, notes)}, node.map ? "Map bearbeiten…" : (notes ? "Transpose Map…" : "Kurve zeichnen…")),
+    node.map ? el("button", {onclick: () => { delete node.map; touch(); render(); }}, "Map entfernen") : "");
+}
+function openCurve(node, title, notes) {
+  curveCtx = {node, notes, map: node.map ? [...node.map] : [...Array(128).keys()].map(i => notes ? Math.max(0, Math.min(127, i + (node.semitones || 0))) : i)};
+  wins.curve.title = title; wins.curve.d.querySelector(".title span").textContent = title; openWin("curve");
+}
+function curveWindow(body) {
+  const cx = curveCtx; if (!cx) return;
+  const S = 256, cv = el("canvas", {class: "curve", width: S, height: S, style: "width:256px;height:256px"});
+  const info = el("div", {class: "mut", style: "min-height:18px;font-variant-numeric:tabular-nums"}, "Mit der Maus zeichnen: x = Eingang, y = Ausgang (0–127)");
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n);
+  const draw = () => {
+    const g = cv.getContext("2d"); g.clearRect(0, 0, S, S);
+    g.strokeStyle = css("--line-2"); g.lineWidth = 1;
+    for (let i = 0; i <= 8; i++) { const v = i * 32 + .5; g.beginPath(); g.moveTo(v, 0); g.lineTo(v, S); g.moveTo(0, v); g.lineTo(S, v); g.stroke(); }
+    g.strokeStyle = css("--accent"); g.lineWidth = 2; g.beginPath();
+    cx.map.forEach((y, x) => { const px = x * 2 + 1, py = S - 2 - y * 2; x ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke();
+  };
+  const label = (x) => cx.notes ? `Note ${x} (${noteName(x)}) → ${cx.map[x]} (${noteName(cx.map[x])})` : `${x} → ${cx.map[x]}`;
+  let last = null;
+  const at = e => { const r = cv.getBoundingClientRect();
+    return [Math.max(0, Math.min(127, Math.floor((e.clientX - r.left) / r.width * 128))), Math.max(0, Math.min(127, Math.round((1 - (e.clientY - r.top) / r.height) * 127)))]; };
+  const paint = e => { const [x, y] = at(e);
+    const from = last ?? x, to = x, step = from <= to ? 1 : -1;
+    for (let i = from; i !== to + step; i += step) cx.map[i] = last === null ? y : Math.round(cx.map[from] + (y - cx.map[from]) * (to === from ? 1 : (i - from) / (to - from)));
+    cx.map[x] = y; last = x; info.textContent = label(x); draw(); };
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); last = null; paint(e); });
+  cv.addEventListener("pointermove", e => { if (cv.hasPointerCapture(e.pointerId)) paint(e); else { const [x] = at(e); info.textContent = label(x); } });
+  cv.addEventListener("pointerup", () => { last = null; });
+  const set = fn => () => { cx.map = [...Array(128).keys()].map(fn); draw(); };
+  body.append(cv, info, el("div", {class: "row"},
+    el("button", {onclick: set(i => i)}, "Linear"), el("button", {onclick: set(i => 127 - i)}, "Invertiert"),
+    el("button", {onclick: set(i => Math.min(127, Math.round(127 * Math.sqrt(i / 127))))}, "Konkav"),
+    el("button", {onclick: set(i => Math.round(127 * (i / 127) ** 2))}, "Konvex"),
+    el("button", {onclick: set(i => i < 64 ? 0 : 127)}, "Stufe"),
+    ...(cx.notes ? [el("button", {onclick: set(i => Math.min(127, i + 12))}, "+Oktave"), el("button", {onclick: set(i => Math.max(0, i - 12))}, "−Oktave")] : [])),
+    el("div", {class: "row"}, el("button", {class: "primary", onclick: () => { cx.node.map = [...cx.map]; wins.curve.d.close(); touch(); render(); }}, "Übernehmen"),
+      el("button", {onclick: () => wins.curve.d.close()}, "Abbrechen")));
+  draw();
+}
+
+defWin("start", "Edit Patch Start Sequence", 640, sequenceWindow("start", "Start-Sequenz"));
+defWin("end", "Edit Patch End Sequence", 640, sequenceWindow("end", "End-Sequenz"));
+defWin("pcs", "Program Change Sources", 560, pcsWindow);
+defWin("chain", "Patch Chain", 520, chainWindow);
+defWin("vc", "Edit Virtual Controllers", 700, virtualWindow("vc"));
+defWin("vi", "Edit Virtual Instruments", 700, virtualWindow("vi"));
+defWin("names", "Names", 360, namesWindow);
+defWin("curve", "Kurve/Map", 300, curveWindow);
+
+// Menüs
+function solo(c) { const p = patch(); if (!p) return; for (const x of p.connections) x.muted = x !== c; touch(); render(); }
+function closeMenus() { document.querySelectorAll("details.menu").forEach(m => m.open = false); }
+document.addEventListener("click", e => { if (!e.target.closest("details.menu")) closeMenus(); });
+document.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => { closeMenus(); openWin(b.dataset.w); }));
+document.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", async () => {
+  closeMenus();
+  const m = b.dataset.m, p = patch();
+  if (m === "new") $("newpatch").click();
+  else if (m === "edit") document.getElementById("patchtitle").scrollIntoView({behavior: "smooth"});
+  else if (m === "recall" && p) await makeCurrent(p.number);
+  else if (m === "sort") { doc.patches.sort((a, b) => a.number - b.number); render(); }
+  else if (m === "rebuild") { await save(); const r = await api("POST", "/api/rebuild"); log("Rebuild All", r.outputs); }
+  else if (m === "solo") { const c = selConn || p?.connections[0]; if (c) solo(c); }
+  else if (m === "unsolo" && p) { p.connections.forEach(x => delete x.muted); touch(); render(); }
+}));
+
+// ---- Aktionen ----------------------------------------------------------------
+async function api(method, url, body) {
+  const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  return r.json();
+}
+async function save() { await api("PUT", "/api/doc", doc); dirty = false; $("state").textContent = "gesichert"; $("state").className = "mut"; }
+async function makeCurrent(number) {
+  doc.current = number; await save();
+  const r = await api("POST", "/api/select", {number}); log(`◊ Patch ${number} ist aktuell`, r.outputs); render();
+}
+function log(head, outputs) {
+  const l = $("log"); l.textContent += head + "\n" + (outputs.length ? outputs.map(o => `   → ${o.device}: ${o.hex}`).join("\n") : "   (nichts gesendet)") + "\n";
+  l.scrollTop = l.scrollHeight;
+}
+async function sendTest(hex) {
+  if (dirty) await save();
+  const r = await api("POST", "/api/test", {source: $("tsrc").value, hex});
+  if (r.error) return log(`Fehler: ${r.error}`, []);
+  if (r.current !== doc.current) { doc.current = r.current; }
+  if (r.chain_position != null && doc.chain) doc.chain.position = r.chain_position;
+  render();
+  log(`${$("tsrc").value}: ${hex}`, r.outputs);
+}
+const hx = n => n.toString(16).padStart(2, "0");
+document.querySelectorAll("button[data-t]").forEach(b => b.onclick = async () => {
+  const ch = Math.max(1, Math.min(16, +$("tch").value)) - 1;
+  const t = b.dataset.t, note = {note: 60, lo: 36, hi: 84, soft: 60}[t];
+  if (note !== undefined) { const v = t === "soft" ? 40 : 100;
+    await sendTest(`${hx(0x90 | ch)} ${hx(note)} ${hx(v)}`); await sendTest(`${hx(0x80 | ch)} ${hx(note)} 00`); }
+  if (t === "cc") await sendTest(`${hx(0xb0 | ch)} 01 40`);
+  if (t === "pc") await sendTest(`${hx(0xc0 | ch)} 02`);
+  if (t === "clk") await sendTest("f8");
+});
+$("tsend").onclick = () => sendTest($("thex").value.trim());
+$("save").onclick = save;
+$("newpatch").onclick = () => {
+  if (doc.patches.length >= 128) return alert("Sorry, patch documents can only contain 128 patches.");
+  let n = 1; while (doc.patches.some(p => p.number === n)) n++;
+  doc.patches.push({number: n, name: "Untitled", connections: [], start: [], end: []}); selPatch = n; selected = null; touch(); render();
+};
+$("delpatch").onclick = () => { doc.patches = doc.patches.filter(p => p.number !== selPatch); selPatch = doc.patches[0]?.number ?? null; selected = null; touch(); render(); };
+$("newconn").onclick = () => { const p = patch(); if (!p) return;
+  p.connections.push({source: srcNames()[0], chain: newNode("destination")}); touch(); render(); };
+$("newdev").onclick = () => { let i = doc.devices.length + 1; while (devNames().includes(`Gerät ${i}`)) i++;
+  doc.devices.push({name: `Gerät ${i}`, port: 1}); touch(); render(); };
+window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+api("GET", "/api/doc").then(d => { doc = d; selPatch = doc.current ?? doc.patches[0]?.number ?? null; render(); });
+</script>
+<script>window.saveCurrent = () => save();</script>
+<script src="/static/common.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+app.log
+einstellungen.json
+# eigene Dokumente und Gerätesicherungen
+patches/
+# urheberrechtlich geschütztes Material gehört nicht ins Repository
+*.fw
+*.img
+*.dmg
+*.sit
+ressourcen/
+analyse/
+studio_patches/static/icons/
+studio_patches/static/original/
+.DS_Store
