@@ -34,7 +34,7 @@ Das Werkzeug listet auf, ob Python, libusb, `pyusb`, `flask`, `python-rtmidi` un
 **in welchen Punkten dein System vom getesteten Aufbau abweicht**. Es ändert nichts und sendet nichts an den Adapter.
 
 ## Ergebnisse zurückmelden
-Wenn du das Projekt auf einem anderen System ausprobierst, hilft eine Rückmeldung (zum Beispiel als Issue im Repository) mit:
+Hast du das Projekt erfolgreich auf einem anderen macOS, einem Mac mit Apple-Chip (M-Serie) oder mit einem anderen Adapter getestet? **Dann freue ich mich sehr über eine Rückmeldung!** Am einfachsten als Issue mit der Vorlage „Testbericht“, mit:
 1. der Ausgabe von `tools/check_system.py`,
 2. was funktioniert hat und was nicht,
 3. bei Fehlern der Auszug aus `app.log`.

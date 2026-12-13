@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Zustandsmodell des Studio 4: Routing, Channelizing und Muting.
 
 Gesichert (Untersuchung des Original-Treibers zur Interoperabilität, bestätigt am Gerät; siehe docs/PROTOKOLL.md):

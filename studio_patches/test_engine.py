@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Tests der MIDI-Verarbeitung:  .venv/bin/python -m unittest studio_patches.test_engine"""
 import unittest
 
@@ -274,12 +276,45 @@ class LocalOnlyTest(unittest.TestCase):
         import os, tempfile
         os.environ["STUDIO_PATCHES_DOC"] = os.path.join(tempfile.mkdtemp(), "t.json")
         from studio_patches import app as A
+        from pathlib import Path
+        A.SETTINGS_PATH = Path(tempfile.mkdtemp()) / "einstellungen.json"
+        A._remember(zustimmung={"version": A.CONSENT_VERSION, "datum": "test"})
         A.apply_doc(A.load_doc()); c = A.app.test_client()
         self.assertEqual(c.get("/api/doc", headers={"Host": "127.0.0.1:5129"}).status_code, 200)
         self.assertEqual(c.get("/api/doc", headers={"Host": "evil.example"}).status_code, 403)               # DNS-Rebinding
         self.assertEqual(c.post("/api/sync-device", json={"on": False}, headers={"Origin": "https://evil.example"}).status_code, 403)
         self.assertEqual(c.post("/api/sync-device", json={"on": False}, headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
         self.assertEqual(c.post("/api/sync-device", json={"on": False}, headers={"Origin": "http://127.0.0.1:5129"}).status_code, 200)
+
+
+class ConsentTest(unittest.TestCase):
+    def test_nothing_happens_before_consent(self):
+        import os, tempfile, json
+        from pathlib import Path
+        os.environ["STUDIO_PATCHES_DOC"] = os.path.join(tempfile.mkdtemp(), "t.json")
+        from studio_patches import app as A
+        A.SETTINGS_PATH = Path(tempfile.mkdtemp()) / "einstellungen.json"
+        started = []
+        orig = A.start_device
+        A.start_device = lambda: started.append(True)
+        try:
+            A.apply_doc(A.load_doc()); c = A.app.test_client()
+            self.assertFalse(c.get("/api/consent").get_json()["accepted"])
+            self.assertEqual(c.post("/api/device/connect").status_code, 403)          # kein Gerätezugriff
+            self.assertEqual(c.get("/api/device/state").status_code, 403)
+            self.assertEqual(c.post("/api/sync-device", json={"on": False}).status_code, 403)
+            self.assertEqual(c.get("/api/doc").status_code, 200)                      # Oberfläche darf laden
+            self.assertEqual(c.get("/api/device").status_code, 200)                   # Statuslampe
+            self.assertEqual(c.post("/api/consent", json={"accept": False}).status_code, 400)
+            self.assertEqual(c.post("/api/consent", json={"accept": True}).status_code, 200)
+            import time; time.sleep(0.2)
+            self.assertTrue(started)                                                   # erst jetzt Gerät/MIDI
+            saved = json.loads(A.SETTINGS_PATH.read_text())["zustimmung"]
+            self.assertEqual(saved["version"], A.CONSENT_VERSION)                      # in der Einstellungsdatei
+            self.assertTrue(c.get("/api/consent").get_json()["accepted"])
+            self.assertEqual(c.post("/api/sync-device", json={"on": False}).status_code, 200)
+        finally:
+            A.start_device = orig
 
 
 class SingleWindowTest(unittest.TestCase):

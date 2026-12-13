@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """MIDI-Verarbeitung nach dem Vorbild von Opcode Studio Patches 2.3.8.
 
 Ein Patch besteht aus Verbindungen. Jede Verbindung beginnt an einer MIDI-Quelle

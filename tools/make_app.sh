@@ -1,4 +1,6 @@
 #!/bin/zsh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 # Legt das Startprogramm „OMS Studio 4“ an (Doppelklick startet die App und öffnet den Browser).
 #   ./tools/make_app.sh [Zielordner]      Standard: ~/Desktop
 set -e

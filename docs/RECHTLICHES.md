@@ -29,7 +29,7 @@ Urheberrechtsvermerke erhalten, Lizenztext mitliefern (`LICENSES/GPL-2.0-or-late
 - **Möglich:** das ganze Projekt unter **GPL-2.0-or-later** (einfachste, lückenlose Lösung) oder die übrigen Dateien unter einer GPL-kompatiblen, erlaubnisreichen Lizenz (z. B. MIT) bei Weitergabe des Ganzen unter GPL.
 - **Nicht möglich:** ein Lizenztext, der Änderungen und Weitergabe **verbietet** („nicht editierbar“, „alle Rechte vorbehalten“ für das Ganze), solange `keyspan.py` darin ist.
 - **Ausweg** für eine restriktive Lizenz: `keyspan.py` ohne Übernahme aus dem Linux-Code **neu schreiben** (nur aus dem BSD-lizenzierten Header, dem Adapterverhalten und eigenen Messungen). Der Autor dieses Codes (eine KI) kannte den GPL-Code; eine „saubere“ Neuschreibung wäre daher durch einen Menschen zu erstellen.
-- Bis zur Entscheidung gilt: **für `keyspan.py` GPL-2.0-or-later, für alles andere noch keine Lizenz** (alle Rechte vorbehalten). Das ist für eine **öffentliche** Fassung widersprüchlich und muss vorher aufgelöst werden.
+- **Entschieden am 13.12.2026:** Das ganze Projekt steht unter **GPL-2.0-or-later** (Copyright (C) 2026 Achim Froehlich; Lizenztext in `LICENSE`). Damit ist der Widerspruch zu `keyspan.py` aufgelöst.
 
 ## 3. Keyspan (heute vertrieben durch Tripp Lite/Eaton, soweit recherchiert)
 - **Nennung des Produktnamens** und Verweis auf die Firmware: **keine Rückfrage nötig** (beschreibende Nennung; siehe Marken in `NOTICE.md`).
@@ -49,7 +49,7 @@ Das beseitigt die Frage nicht; sie gehört vor einer Veröffentlichung zu einer 
 Ob und bei wem ein Urheberrecht an überwiegend von einer KI erzeugtem Code entsteht, ist in vielen Ländern ungeklärt oder unterschiedlich geregelt. Das beeinflusst, welche Lizenz wirksam ist, und lässt sich nur durch rechtliche Prüfung klären.
 
 ## 6. Checkliste vor dem Öffentlichschalten
-1. **Lizenz** wählen und Widerspruch zu `keyspan.py` auflösen (Abschnitt 2).
+1. ~~Lizenz wählen~~ – erledigt: GPL-2.0-or-later (Abschnitt 2).
 2. Interoperabilitäts-Frage (Abschnitt 4) und KI-Frage (Abschnitt 5) prüfen lassen.
 3. Entscheiden, ob die Firmware-Zustimmung bei Keyspan eingeholt werden soll (Abschnitt 3); sonst unverändert bei „jeder lädt selbst“ bleiben.
 4. `NOTICE.md`, `docs/HAFTUNG.md` und README noch einmal lesen.

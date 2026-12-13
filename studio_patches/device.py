@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Verbindung zum Studio 4 über den Keyspan-Adapter und zu macOS-MIDI.
 
 Protokoll (am Gerät bestätigt, 2026-11-13):

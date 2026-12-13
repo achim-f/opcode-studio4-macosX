@@ -1,5 +1,7 @@
 # Hinweise zu Drittmaterial, Marken und Abhängigkeiten
 
+**OMS STUDIO4** (`opcode-studio4-macosX`) – Copyright (C) 2026 Achim Froehlich – Lizenz: **GPL-2.0-or-later** (siehe [LICENSE](LICENSE)).
+
 Dieses Projekt enthält **abgeleitete Teile** aus zwei fremden Quellen und verweist auf weitere. Die folgenden Angaben sind
 Pflichtangaben bzw. ehrliche Herkunftsnachweise. Sie ersetzen keine Rechtsberatung (siehe [docs/RECHTLICHES.md](docs/RECHTLICHES.md)).
 

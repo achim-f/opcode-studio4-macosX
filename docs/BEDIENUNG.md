@@ -1,6 +1,27 @@
-# Bedienungsanleitung
+**Deutsch** · [English](en/MANUAL.md) · [Français](fr/MANUEL.md)
+
+# OMS STUDIO4 – Zu schade zum Wegwerfen!
+## Bedienungsanleitung
+
+**Python-Webeditor als Ersatz für den OS-9-Treiber des Opcode Studio 4.**
+
+> **Keine Garantie – Nutzung auf eigene Gefahr – ohne jede Verantwortung.** Die Software wird „wie besehen“ ohne jegliche
+> Gewähr bereitgestellt. Autor und Mitwirkende übernehmen, soweit gesetzlich zulässig, keinerlei Verantwortung und Haftung.
+> **Wer das nicht annimmt, darf die Software nicht benutzen und beendet das Programm.** Vollständiger Text:
+> [Haftungsausschluss](HAFTUNG.md).
 
 Zuerst die [Voraussetzungen](VORAUSSETZUNGEN.md) und den [Haftungsausschluss](HAFTUNG.md) lesen.
+
+## 0. Was du brauchst
+| Teil | Was | Hinweis |
+|---|---|---|
+| MIDI-Interface | **Opcode Studio 4** | Schalter **1 MHz**, **MIDI**, **1-8** |
+| USB-Seriell-Adapter | **Keyspan USA-28XB** „USB Twin Serial Adapter“ (Aufdruck „P/N: USA-28X B“, USB-Kennung `06cd:0113`) | USA-28X ungetestet; **nicht** geeignet: beiger USA-28, USA-28XA, USA-19, USA-49, Adapter anderer Hersteller |
+| Adapter-Firmware | `usa28xb.fw` aus dem Archiv `linux-firmware` | © 1999–2001 Keyspan, A division of InnoSys Incorporated; **nicht** im Projekt enthalten, du lädst sie selbst (Befehl im README), nur unverändert und nur mit Keyspan-Hardware |
+| Rechner | Mac mit macOS | **getestet und vom Autor bescheinigt: macOS 15.5 (Sequoia) auf Intel-Mac** (13.11.2026); Apple Silicon und andere Versionen ungetestet |
+
+Die Bescheinigung gilt nur für diesen einen Aufbau und ist keine Garantie. Einzelheiten: [Voraussetzungen](VORAUSSETZUNGEN.md),
+[Kompatibilität](KOMPATIBILITAET.md), [Testprotokoll](TESTPROTOKOLL.md).
 
 ## 1. Erste Inbetriebnahme
 1. **Verkabeln:** Studio 4 (Anschluss **A**) an Port 1 des Keyspan-Adapters; am Studio 4 **1 MHz**, **MIDI**, **1-8**; Gerät einschalten.
@@ -9,13 +30,33 @@ Zuerst die [Voraussetzungen](VORAUSSETZUNGEN.md) und den [Haftungsausschluss](HA
    Einstecken erscheint ein Dialog „Firmware und Treiber jetzt laden?“ mit OK/Abbrechen).
 4. **App starten:** `.venv/bin/python -m studio_patches.app`, oder das Startprogramm „OMS Studio 4“ (`tools/make_app.sh`) doppelklicken.
    Die Oberfläche öffnet sich unter `http://127.0.0.1:5129`.
-5. **Verbinden:** Beim ersten Öffnen der Oberfläche erscheint der **Risikohinweis**, den du bestätigen musst. Die App verbindet sich beim Start von selbst; sonst oben auf **Verbinden**. Die Lampe wird grün. Dann **Vom Gerät lesen**,
-   damit das Fenster den echten Zustand zeigt.
+5. **Risikohinweis annehmen:** Beim ersten Öffnen erscheint der **Risikohinweis** (siehe [Abschnitt 1a](#1a-zustimmung-zum-risikohinweis)).
+   Häkchen setzen und **Fortfahren**, oder **App beenden**. Erst nach der Zustimmung meldet die App die MIDI-Ports an und verbindet sich mit dem Studio 4.
+6. **Verbinden:** Die App verbindet sich nach der Zustimmung (und bei jedem späteren Start) von selbst; sonst oben auf **Verbinden**. Die Lampe wird grün.
+   Dann **Vom Gerät lesen**, damit das Fenster den echten Zustand zeigt.
+
+Ohne angeschlossenes Studio 4 startet die App trotzdem. Die Lampe zeigt dann „nicht verbunden“; Matrix, Patches und Dateien lassen sich
+bedienen, nur die Gerätebefehle melden „Zuerst mit dem Studio 4 verbinden“.
 
 **Nur ein Fenster:** Ein Doppelklick auf das Startprogramm öffnet kein zweites Fenster. Ist die Oberfläche schon offen, **lädt sie sich neu** und der
 Browser wird nach vorn geholt. Öffnest du die Adresse trotzdem in einem zweiten Fenster, ist dieses **gesperrt** („Bereits in einem anderen Fenster
 geöffnet“); mit **Hier weiterarbeiten** übernimmst du, das andere Fenster wird dann gesperrt. Dafür melden sich die Fenster alle zwei Sekunden bei der App;
 nach dem Schließen eines Fensters ist der Platz sofort wieder frei. Fenster, die vor der Einführung dieser Funktion geöffnet wurden, bitte einmal schließen.
+
+## 1a. Zustimmung zum Risikohinweis
+- **Wann:** Der Hinweis erscheint **nur beim ersten Öffnen**. Danach startet die App ohne Rückfrage, auch in einem anderen Browser
+  oder nach dem Löschen der Browserdaten.
+- **Wo gespeichert:** Die Zustimmung steht in der Einstellungsdatei **`einstellungen.json` im Projektordner**, als Eintrag
+  `"zustimmung"` mit Fassung des Hinweises und Datum, zum Beispiel `{"version": "2026-12-13", "datum": "2026-12-13 20:18:59"}`.
+  Sie bleibt auf deinem Rechner und wird nirgendwohin übertragen.
+- **Erneute Frage:** Wird der Hinweistext in einer neuen Fassung der Software wesentlich geändert, fragt die App **einmal erneut**.
+- **Zurücknehmen:** App beenden, in `einstellungen.json` den Eintrag `"zustimmung"` löschen (oder die ganze Datei; dann geht auch der gemerkte
+  Sichern-Ordner verloren) und die App neu starten. Dann erscheint der Hinweis wieder.
+- **Bei Ablehnung:** **App beenden** beendet das Programm vollständig. Ohne Zustimmung lässt sich die Oberfläche nicht bedienen.
+- **Bis zur Zustimmung passiert nichts am Gerät:** keine macOS-MIDI-Ports, keine Verbindung zum Studio 4, kein Setzen der Matrix, kein Speichern
+  von Dateien. Die App beantwortet solche Befehle mit „Zuerst den Risikohinweis annehmen“.
+- **Gilt nur für die App:** `load_firmware.py` und der Autostart (`autoload.py`) laden nur die Firmware in den Adapter und senden nichts ans
+  Studio 4. Der Autostart fragt vorher per Dialog nach.
 
 ## 2. Die obere Leiste (auf beiden Seiten)
 | Element | Wirkung |
@@ -82,7 +123,8 @@ Ausgang m weitergegeben.
 | `patches/Studio Patches.json` | Arbeitsdokument (wird laufend gespeichert) |
 | `*.studio4.json` (über **Sichern als…**) | komplettes Dokument: Patches, Geräte, Studio-4-Zustand |
 | `patches/geraetezustand-vor-…json` | automatische Sicherung des Gerätezustands vor „An Gerät senden“, Routing-Änderung oder Reset |
-| `einstellungen.json` | gemerkter Ordner des Sichern-Dialogs |
+| `einstellungen.json` | Einstellungsdatei: Zustimmung zum Risikohinweis (Fassung, Datum) und gemerkter Ordner des Sichern-Dialogs |
+| `app.log` | Ausgaben der App, nur wenn sie über das Startprogramm läuft (zur Fehlersuche) |
 | `examples/` | drei Beispiele: eins zu eins, alle auf alle, alles leer |
 
 **Öffnen…** erkennt drei Dateiarten: ein komplettes Dokument, einen Studio-4-Zustand und eine Gerätesicherung (`geraetezustand-…json`). Die Gerätesicherung ersetzt nur die Einstellungen im Studio-4-Fenster; ins Gerät kommt sie erst mit **An Gerät senden**.
@@ -109,6 +151,8 @@ Ausgang m weitergegeben.
 | Ports nicht in Logic | App läuft? Logic nach dem App-Start neu starten; Port-Auswahl in den **Instrumenteneinstellungen** (nicht in der Seitenleiste) |
 | Sichern-Dialog nicht sichtbar | liegt evtl. hinter dem Browser; Automations-Berechtigung für „System Events“ erlauben |
 | Zweites Fenster ist gesperrt | gewollt: nur ein Fenster; **Hier weiterarbeiten** klicken oder das andere Fenster schließen |
+| Risikohinweis erscheint bei jedem Start | `einstellungen.json` nicht beschreibbar (Rechte des Projektordners prüfen) oder neue Fassung des Hinweises (dann nur einmal) |
+| Alles gesperrt, Meldung „Zuerst den Risikohinweis annehmen“ | Seite neu laden und den Hinweis annehmen, oder App beenden |
 | Seite lädt nicht | App läuft? `app.log` im Projektordner ansehen; Port 5129 belegt? |
 | Adapter hängt | Neu einstecken und Firmware erneut laden |
 
@@ -117,3 +161,33 @@ Ausgang m weitergegeben.
 - **Fast-Modus, SMPTE, Configure** sind nur als Oberfläche vorhanden und senden nichts.
 - Ohne die Opcode-Grafiken (siehe README) fehlen die Bilder auf den Modulkacheln.
 - Keine automatische Notbremse bei Schleifen.
+
+## 9a. Rückmeldungen willkommen
+Hast du OMS STUDIO4 erfolgreich auf einem **anderen macOS**, einer **anderen Plattform** (zum Beispiel einem Mac mit Apple-Chip
+der M-Serie) oder mit einem **anderen Adapter** getestet? **Dann freue ich mich sehr über eine Rückmeldung!**
+Am einfachsten als **Issue** im GitHub-Repository mit der Vorlage **„Testbericht / Test report / Rapport de test“**. Hilfreich sind:
+1. die Ausgabe von `.venv/bin/python tools/check_system.py`,
+2. Mac-Modell, macOS-Version, Adapter und Gerät,
+3. was funktioniert hat und was nicht, bei Fehlern ein Auszug aus `app.log`.
+
+Bitte **keine persönlichen Daten** mitschicken. Erfolgreiche Tests kommen mit deinem Einverständnis in die [Kompatibilitätsliste](KOMPATIBILITAET.md).
+
+## 10. Datenschutz und Cookies
+- **Keine Cookies.** Die App setzt keine Cookies und benutzt keine Anmeldung.
+- **Browser-Speicher:** Nur für die Funktion „Nur ein Fenster“ legt die Seite im Sitzungsspeicher des Browsers (`sessionStorage`) eine
+  zufällige Fensterkennung ab. Sie enthält nichts über dich und wird beim Schließen des Fensters gelöscht. Frühere Fassungen speicherten die
+  Zustimmung im Browser (`localStorage`, Schlüssel `oms4_risiko`). Dieser Eintrag wird nicht mehr benutzt und kann über die Browserdaten
+  gelöscht werden.
+- **Nichts geht ins Netz:** Die Oberfläche läuft nur auf deinem Rechner (`127.0.0.1:5129`). Die App lädt keine fremden Inhalte (keine
+  Schriften, Skripte oder Bilder aus dem Internet), sendet keine Nutzungsstatistik, prüft nicht auf Updates und baut von sich aus keine
+  Verbindung ins Internet auf. Nur der Download der Adapter-Firmware im README geht ins Netz, und den führst du selbst aus.
+- **Lokale Dateien:** Was die App speichert (`einstellungen.json`, `patches/`, Sicherungen, `app.log`), bleibt in deinem Projektordner.
+- **Für Nutzer in der EU (DSGVO):** Der Autor fragt **keinerlei personenbezogene Daten** ab, erhebt keine, verarbeitet keine und verwendet
+  keine. Er erhält von der App überhaupt keine Daten. Wer freiwillig eine Rückmeldung schickt (zum Beispiel als Issue auf GitHub), für den
+  gelten die Datenschutzbestimmungen der jeweiligen Plattform; bitte dabei keine persönlichen Daten mitschicken. Kein Rechtsrat.
+
+## 11. Lizenz und Weitergabe
+OMS STUDIO4 ist **Copyright (C) 2026 Achim Froehlich** und steht unter der **GNU General Public License, Version 2 oder später**
+(`GPL-2.0-or-later`, Text in `LICENSE`), **ohne jede Gewährleistung**. Weitergabe nur mit Quelltext, `LICENSE`, `LICENSES/`, `NOTICE.md`,
+`docs/HAFTUNG.md` und allen Urheberrechtsvermerken; **ohne** Keyspan-Firmware und **ohne** Opcode-Software oder -Grafiken. Die verwendeten
+Quellen und Copyrights stehen im [README](../README.md#verwendete-quellen-und-copyrights) und in [NOTICE.md](../NOTICE.md).

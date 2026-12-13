@@ -1,6 +1,6 @@
 # Testprotokoll (13.11.2026, macOS 15.5, Opcode Studio 4, Keyspan USA-28XB)
 
-Automatische Tests: `python -m unittest studio_patches.test_engine` (19 Tests, laufen ohne Gerät; ein Test
+Automatische Tests: `python -m unittest studio_patches.test_engine` (22 Tests, laufen ohne Gerät; ein Test
 vergleicht die Übersetzung mit einer echten Geräteantwort aus `tests/fixtures/`).
 
 ## Am Gerät beobachtet
@@ -21,3 +21,11 @@ vergleicht die Übersetzung mit einer echten Geräteantwort aus `tests/fixtures/
 - Weiterleitung zwischen verschiedenen Ports (es steckte nur das Kabel 5→5).
 - Muting nur am Eingang oder nur am Ausgang.
 - Betriebsart Fast, SMPTE, Speichern von Programmen im Gerät.
+
+## Nachtrag 13.12.2026 (ohne Gerät)
+Geprüft in einer Linux-Testumgebung **ohne** Studio 4 und ohne Adapter, nicht auf dem bescheinigten macOS-Aufbau:
+- 22 automatische Tests bestanden, darunter der neue Test zur Zustimmung (vorher kein Geräte-, MIDI- oder Dateizugriff; danach gespeichert und Start).
+- App startet ohne Gerät, meldet „Studio 4 noch nicht verbunden“; Seiten und Stylesheet werden ausgeliefert.
+- Ohne Zustimmung: Gerätebefehle werden mit „Zuerst den Risikohinweis annehmen“ abgelehnt. Nach der Zustimmung steht sie in
+  `einstellungen.json`; beim nächsten Start verbindet die App ohne erneute Frage.
+- Behoben: fehlerhafte CSS-Regel für aktive Matrix-Zellen.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 // Gemeinsame Leiste für beide Seiten: Geräteverbindung, MIDI-Monitor, Datei öffnen/sichern.
 (function () {
   const bar = document.querySelector(".menubar");
@@ -250,28 +252,34 @@
   }
 
   // ---- Risikohinweis: muss beim ersten Öffnen bestätigt werden --------------------------------
-  (function risk() {
-    let ok = false;
-    try { ok = localStorage.getItem("oms4_risiko") === "ja"; } catch (e) { /* ohne Speicher: jedes Mal fragen */ }
-    if (ok) return;
+  (async function risk() {
+    let st = {accepted: false};
+    try { st = await api("GET", "/api/consent"); } catch (e) { /* Server nicht erreichbar: Hinweis zeigen */ }
+    if (st.accepted) return;
     const ov = document.createElement("div");
     ov.style.cssText = "position:fixed;inset:0;z-index:1000;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML = `<div style="max-width:580px;max-height:92vh;overflow:auto;background:Canvas;color:CanvasText;border-radius:12px;padding:20px 22px;box-shadow:0 20px 60px #000a;font:14px/1.45 -apple-system,'Helvetica Neue',Arial,sans-serif">
-      <h2 style="margin:0 0 8px">⚠️ Nutzung auf eigene Gefahr</h2>
-      <p>Diese Software wird <b>„wie besehen“ ohne jede Gewähr</b> bereitgestellt. Du benutzt sie <b>auf eigene Verantwortung</b>.</p>
+      <h2 style="margin:0 0 4px">OMS STUDIO4 – Zu schade zum Wegwerfen!</h2>
+      <h3 style="margin:0 0 8px">⚠️ Keine Garantie – auf eigene Gefahr – ohne jede Verantwortung</h3>
+      <p>Diese Software wird <b>„wie besehen“ ohne jegliche Gewähr</b> bereitgestellt. Du benutzt sie <b>ausschließlich auf eigene Gefahr und Verantwortung</b>.</p>
       <ul style="padding-left:18px;margin:8px 0">
         <li>Sie <b>schreibt in dein Studio 4</b>: Einstellungen (Routing, Muting, Channelizing) können verloren gehen.</li>
         <li>Sie <b>sendet MIDI an angeschlossene Geräte</b>: laute Töne, überschriebene Synthesizer-Speicher, mögliche <b>Gehör- und Lautsprecherschäden</b>. Lautstärke herunterdrehen.</li>
         <li>MIDI-<b>Schleifen oder Fluten</b> (z. B. Clock von Ausgang n zurück auf Eingang n) können Geräte blockieren. Es gibt keinen automatischen Schutz.</li>
         <li>Der lokale Webserver hat <b>kein Passwort</b> und ist nicht sicherheitsgeprüft.</li>
       </ul>
-      <p>Autor und Mitwirkende haften, soweit gesetzlich zulässig, <b>nicht für Schäden</b>. Vollständiger Text: <code>docs/HAFTUNG.md</code> im Projektordner. Kein Rechtsrat.</p>
+      <p>Autor und Mitwirkende übernehmen, soweit gesetzlich zulässig, <b>keinerlei Verantwortung und Haftung</b>. Vollständiger Text: <code>docs/HAFTUNG.md</code> im Projektordner. Kein Rechtsrat.</p>
+      <p><b>Wenn du nicht zustimmst, klicke „App beenden“.</b> Das Programm wird dann beendet.</p>
       <p><label><input type="checkbox" id="riskchk"> Ich habe den Hinweis gelesen und nutze die Software auf eigene Verantwortung.</label></p>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button id="riskquit">App beenden</button><button id="riskok" disabled>Fortfahren</button></div></div>`;
     document.body.append(ov);
     const chk = ov.querySelector("#riskchk"), okb = ov.querySelector("#riskok");
     chk.onchange = () => { okb.disabled = !chk.checked; };
-    okb.onclick = () => { try { localStorage.setItem("oms4_risiko", "ja"); } catch (e) { /* egal */ } ov.remove(); };
+    okb.onclick = async () => {
+      okb.disabled = true;
+      const r = await api("POST", "/api/consent", {accept: true});
+      if (r.accepted) location.reload(); else { alert(r.error || "Zustimmung konnte nicht gespeichert werden."); okb.disabled = false; }
+    };
     ov.querySelector("#riskquit").onclick = async () => {
       await api("POST", "/api/quit");
       document.body.innerHTML = '<p style="font:16px sans-serif;margin:40px">OMS Studio 4 ist beendet.</p>';

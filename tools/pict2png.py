@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Minimaler QuickDraw-PICT-Dekoder (Version 1 und 2) für die Opcode-Ressourcen.
 
 Zeichnet Bitmaps/Pixmaps (BitsRect, PackBitsRect, DirectBits), Rechtecke, Linien

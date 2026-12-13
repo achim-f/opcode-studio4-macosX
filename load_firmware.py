@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Lädt die Keyspan-USA-28XB-Firmware in das RAM des Adapters (EZ-USB AN2131).
 
 Ablauf nach dem im EZ-USB-Handbuch beschriebenen Verfahren (auch vom Linux-Treiber so benutzt, keyspan.c / ezusb.c):

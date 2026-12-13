@@ -1,0 +1,59 @@
+name: "Testbericht / Test report / Rapport de test"
+description: "Erfolgreich oder nicht: OMS STUDIO4 auf einem anderen System getestet / tested on another system / testé sur un autre système"
+title: "[Test] macOS ? / Mac ? / Adapter ?"
+labels: ["testbericht"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Danke! Thank you! Merci !** Bitte keine persönlichen Daten. / Please no personal data. / Merci de ne pas joindre de données personnelles.
+  - type: input
+    id: macos
+    attributes:
+      label: "macOS-Version / macOS version / Version de macOS"
+      placeholder: "z. B. / e.g. / p. ex. 15.5"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: "Mac-Modell und Prozessor / Mac model and CPU / Modèle de Mac et processeur"
+      placeholder: "z. B. MacBook Pro M2 / Intel i7"
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: "USB-Seriell-Adapter / USB-serial adapter / Adaptateur USB-série"
+      placeholder: "Keyspan USA-28XB, USA-28X …"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "MIDI-Interface / Interface MIDI"
+      placeholder: "Opcode Studio 4"
+  - type: dropdown
+    id: result
+    attributes:
+      label: "Ergebnis / Result / Résultat"
+      options:
+        - "Funktioniert / Works / Fonctionne"
+        - "Teilweise / Partly / Partiellement"
+        - "Funktioniert nicht / Does not work / Ne fonctionne pas"
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: "Ausgabe von / Output of / Sortie de `tools/check_system.py`"
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: "Was ging, was nicht / What worked, what did not / Ce qui a fonctionné ou non"
+  - type: textarea
+    id: log
+    attributes:
+      label: "Auszug aus / Excerpt of / Extrait de app.log (bei Fehlern / on errors / en cas d'erreur)"
+      render: text

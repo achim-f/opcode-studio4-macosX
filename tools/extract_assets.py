@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Erzeugt die Modulsymbole der Patch-Oberfläche aus DEINER eigenen Kopie des Studio Patches Editors.
 
     python tools/extract_assets.py "/Pfad/zu/Studio Patches Editor"

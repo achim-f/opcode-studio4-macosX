@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Studio Patches – Nachbau des Opcode Studio Patches Editors als lokale Web-App.
 
     .venv/bin/python -m studio_patches.app          # http://127.0.0.1:5129
@@ -95,6 +97,10 @@ def only_local():
         from urllib.parse import urlparse
         if urlparse(origin).hostname not in {"127.0.0.1", "localhost", "::1"}:
             return jsonify(error="Befehle von fremden Webseiten sind nicht erlaubt."), 403
+    # Ohne angenommenen Risikohinweis: kein Zugriff auf Gerät, MIDI oder Dateien (nur Hinweis, Beenden, Fensterverwaltung).
+    if request.path.startswith("/api/") and not consent_ok() and request.path not in CONSENT_FREE:
+        if request.method != "GET" or request.path.startswith("/api/device/"):
+            return jsonify(error="Zuerst den Risikohinweis annehmen.", consent_required=True), 403
 
 
 @app.get("/")
@@ -179,6 +185,50 @@ def _remember(**values):
     cfg = _settings()
     cfg.update(values)
     SETTINGS_PATH.write_text(json.dumps(cfg, indent=1, ensure_ascii=False))
+
+
+# ---- Zustimmung zum Risikohinweis: wird in einstellungen.json gespeichert (nur auf diesem Rechner) ----
+# Ändert sich der Hinweistext wesentlich, CONSENT_VERSION erhöhen: dann wird erneut gefragt.
+CONSENT_VERSION = "2026-12-13"
+CONSENT_FREE = {"/api/consent", "/api/quit", "/api/ping", "/api/bye", "/api/open", "/api/device"}
+_started = threading.Event()
+
+
+def consent_ok():
+    z = _settings().get("zustimmung") or {}
+    return z.get("version") == CONSENT_VERSION
+
+
+def start_device():
+    """Erst nach der Zustimmung: macOS-MIDI-Ports anmelden, Studio 4 verbinden, Matrix nach dem aktuellen Patch setzen."""
+    if _started.is_set():
+        return
+    _started.set()
+    link.virtual.open()
+    try:
+        link.connect()
+        print("Studio 4 verbunden")
+    except Exception as e:
+        print(f"Studio 4 noch nicht verbunden: {e}")
+    if engine.current is not None:
+        on_patch_selected(engine.current)
+        print(f"Matrix nach Patch {engine.current} gesetzt")
+
+
+@app.get("/api/consent")
+def consent_status():
+    z = _settings().get("zustimmung") or {}
+    return jsonify(accepted=consent_ok(), version=CONSENT_VERSION, date=z.get("datum"))
+
+
+@app.post("/api/consent")
+def consent_accept():
+    body = request.get_json(force=True, silent=True) or {}
+    if body.get("accept") is not True:
+        return jsonify(error="Ohne Zustimmung keine Nutzung. Bitte die App beenden."), 400
+    _remember(zustimmung={"version": CONSENT_VERSION, "datum": time.strftime("%Y-%m-%d %H:%M:%S")})
+    threading.Thread(target=start_device, daemon=True).start()
+    return jsonify(accepted=True, version=CONSENT_VERSION)
 
 
 def _ask_save_path(default_name, default_dir):
@@ -674,15 +724,10 @@ def main():
     print(f"Studio Patches: http://127.0.0.1:{args.http}")
     import logging
     logging.getLogger("werkzeug").setLevel(logging.WARNING)   # Abfragen der Oberfläche nicht protokollieren
-    link.virtual.open()            # macOS-MIDI-Ports sofort anmelden
-    try:
-        link.connect()             # Studio 4 gleich verbinden, wenn der Adapter bereit ist
-        print("Studio 4 verbunden")
-    except Exception as e:
-        print(f"Studio 4 noch nicht verbunden: {e}")
-    if engine.current is not None:
-        on_patch_selected(engine.current)          # Matrix (und bei gesetztem Haken das Gerät) nach dem aktuellen Patch
-        print(f"Matrix nach Patch {engine.current} gesetzt")
+    if consent_ok():
+        start_device()             # Zustimmung liegt vor: MIDI-Ports, Gerät und Matrix wie gewohnt
+    else:
+        print("Warte auf die Zustimmung zum Risikohinweis im Browser – bis dahin kein Zugriff auf Gerät und MIDI.")
     try:
         app.run(host="127.0.0.1", port=args.http, threaded=True)
     finally:

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Achim Froehlich – OMS STUDIO4 (opcode-studio4-macosX)
 """Erster Test am Gerät: fragt den Zustand des Studio 4 ab.
 
 Sendet den aus dem Originaltreiber abgelesenen Befehl „Zustand anfordern“
